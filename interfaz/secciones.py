@@ -9,15 +9,16 @@ from typing import Any, Optional
 
 import streamlit as st
 
-from comparacion import comparar
+from comparacion import Trabajo, comparar, proyeccion
 from entrada_texto import a_texto
 from formato import expresion_lineal
 from grafico import grafico
 from historias import Historia
 from historias import interpretar as interpretar_historia
-from interfaz.componentes import html, pod, tabla_simple, tarjeta, titulo_pod
+from interfaz.componentes import html, pod, tabla_simple, tablero_html, tarjeta, titulo_pod
 from interfaz.estilos import estilo_grafico
-from interfaz.notacion import html_fraccion, html_valor, latex_expresion, nombre_unicode, subindice
+from interfaz.notacion import (html_fraccion, html_valor, latex_expresion, latex_matriz, latex_vector_columna,
+                               latex_vector_fila, nombre_unicode, subindice)
 from modelo import SIMB, Problema, construir, desde_dict
 from planteamiento import ERROR, OK, Revision, opciones_de_variables
 from reporte import pdf_bytes, texto
@@ -225,30 +226,71 @@ def _simulador(p: Problema, res: dict[str, Any], sens: dict[str, Any]) -> None:
 # ---------------------------------------------------------------- comparación
 
 def comparacion(p: Problema, gran_m: dict[str, Any], revisado: dict[str, Any]) -> None:
+    """Muestra que los dos métodos son el mismo simplex y en qué se diferencia su trabajo."""
     datos = comparar(p, gran_m, revisado)
     (st.success if datos["mismo_camino"] else st.warning)(datos["conclusion"])
+    _trabajo_por_iteracion(*datos["trabajo"])
+    _crecimiento()
+    _misma_iteracion(p, gran_m, revisado)
 
-    a, b, c = st.columns(3)
-    a.metric("Iteraciones (Gran M)", datos["iteraciones"][0])
-    b.metric("Iteraciones (revisado)", datos["iteraciones"][1])
-    c.metric("Números guardados por iteración", f"{datos['datos_por_iteracion'][0]} vs {datos['datos_por_iteracion'][1]}",
-             help="Tablero completo (m+1)×(n+1) frente a B⁻¹ y x_B (m² + m).")
-
+    st.markdown("##### Recorrido de los dos métodos")
     filas = [[str(f["k"]), _nombre(f["gm_entra"]), _nombre(f["gm_sale"]), html_valor(f["gm_z"]),
               _nombre(f["rv_entra"]), _nombre(f["rv_sale"]), html_valor(f["rv_z"]),
               "✔ misma base" if f["misma_base"] else "✘"] for f in datos["filas"]]
-    html(tabla_simple(["Iter.", "Gran M: entra", "sale", "Z", "Revisado: entra", "sale", "Z", ""], filas))
+    html(tabla_simple(["Iter.", "Gran M: entra", "sale", "Z", "Revisado: entra", "sale", "Z", ""], filas)
+         + '<p class="leyenda">Las dos columnas coinciden en todas las iteraciones porque los dos métodos usan las '
+           'mismas reglas para decidir qué entra y qué sale.</p>')
 
-    izquierda, derecha = st.columns(2)
-    with izquierda:
-        tarjeta("entra", "Gran M (tablero)",
-                "<p>Actualiza todo el tablero en cada iteración con operaciones de fila. Es fácil de seguir a "
-                "mano porque se ve todo a la vez, pero recalcula columnas que quizá nunca entren.</p>")
-    with derecha:
-        tarjeta("pivote", "Simplex revisado",
-                "<p>Solo guarda B⁻¹. Con π = c<sub>B</sub>B⁻¹ calcula los costos reducidos y genera únicamente "
-                "la columna que entra. Hace menos cuentas cuando hay muchas variables, que es como trabajan "
-                "los programas reales.</p>")
+
+def _trabajo_por_iteracion(tablero: Trabajo, revisado: Trabajo) -> None:
+    """Barras con los números que calcula cada método en una iteración de este problema."""
+    porcentaje = round(100 * revisado.numeros / tablero.numeros)
+    html('<h5 class="subtitulo">Trabajo en cada iteración de este problema</h5><div class="trabajo">'
+         f'<div class="trabajo-item"><b>Gran M (tablero)</b><span class="detalle">Recalcula las '
+         f'{tablero.columnas} columnas completas, el lado derecho y la fila Z.</span>'
+         f'<div class="trabajo-barra"><span class="tablero" style="width:100%"></span></div>'
+         f'<span class="cifra">{tablero.numeros}</span> números por iteración</div>'
+         f'<div class="trabajo-item"><b>Simplex revisado</b><span class="detalle">Calcula π, los costos '
+         f'reducidos y <b>una sola columna</b>, la de la variable que entra, y actualiza B⁻¹.</span>'
+         f'<div class="trabajo-barra"><span class="revisado" style="width:{porcentaje}%"></span></div>'
+         f'<span class="cifra">{revisado.numeros}</span> números por iteración</div></div>')
+
+
+def _crecimiento() -> None:
+    """Cómo cambia la diferencia de trabajo cuando el problema crece."""
+    filas = [[str(f["m"]), str(f["columnas"]), f"{f['tablero']:,}".replace(",", "."),
+              f"{f['revisado']:,}".replace(",", "."), f"<b>{f['veces']:.0f} veces menos</b>"]
+             for f in proyeccion()]
+    html('<h5 class="subtitulo">¿Y si el problema fuera más grande?</h5>'
+         + tabla_simple(["Restricciones", "Columnas", "Tablero", "Revisado", "El revisado calcula"], filas,
+                        numerica=True)
+         + '<p class="leyenda">Números calculados en cada iteración. Con pocas variables la diferencia es pequeña, '
+           'pero cuando hay muchas más variables que restricciones, como en los problemas reales, el revisado hace '
+           'decenas de veces menos cuentas. Por eso es el que usan los programas de optimización.</p>')
+
+
+def _misma_iteracion(p: Problema, gran_m: dict[str, Any], revisado: dict[str, Any]) -> None:
+    """Una iteración elegida, guardada por cada método: el tablero completo frente a B⁻¹, x_B y π."""
+    st.markdown("##### La misma iteración en las dos formas")
+    total = min(len(gran_m["steps"]), len(revisado["steps"]))
+    firma = hashlib.md5(json.dumps(p.to_dict()).encode()).hexdigest()[:10]
+    k = st.slider("Iteración a comparar", 0, total - 1, key=f"cmp_k_{firma}") if total > 1 else 0
+    paso_gm, paso_rv = gran_m["steps"][k], revisado["steps"][k]
+    columnas_binv = gran_m["init_basis"]
+    nombres_binv = ", ".join(nombre_unicode(gran_m["names"][j]) for j in columnas_binv)
+
+    tablero, matrices = st.columns([3, 2])
+    with tablero:
+        html("<p><b>Gran M:</b> guarda el tablero completo.</p>"
+             + tablero_html(gran_m, paso_gm, columnas_binv=columnas_binv))
+    with matrices:
+        html("<p><b>Simplex revisado:</b> solo guarda B⁻¹ y x<sub>B</sub>; π lo calcula con ellos.</p>")
+        st.latex(f"B^{{-1}} = {latex_matriz(paso_rv['B_inv'])}")
+        st.latex(f"x_B = {latex_vector_columna(paso_rv['xB'])}")
+        st.latex(f"\\pi = {latex_vector_fila(paso_rv['pi'])}")
+    html(f'<p class="leyenda">Las columnas de la base inicial ({nombres_binv}), con borde punteado en el tablero, '
+         'son exactamente B⁻¹. El revisado guarda solo esa parte y, a partir de ella, calcula lo que necesita en '
+         'cada paso: la misma información, sin recalcular el resto del tablero.</p>')
 
 
 def _nombre(nombre: str) -> str:

@@ -256,6 +256,22 @@ table.tablero th.marca.prueba-mal-txt, table.tablero tr.prueba-fila-mal td.marca
 .reto-pie { color: var(--text-secondary); font-size: .84rem; margin: .35rem 0 .7rem; }
 @media (max-width: 760px) { .reto-pasos { grid-template-columns: 1fr; } }
 
+/* Comparación de métodos: trabajo por iteración y columnas del tablero que forman B⁻¹ */
+h5.subtitulo { font-size: 1rem; margin: .9rem 0 .4rem; color: var(--text-primary); }
+table.tablero .col-binv { outline: 2px dashed var(--hl-ops-border); outline-offset: -3px; }
+.trabajo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: .4rem; }
+.trabajo-item { background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: 10px;
+  padding: .6rem .8rem; color: var(--text-primary); font-size: .9rem; }
+.trabajo-item > b { display: block; font-size: .98rem; }
+.trabajo-item .detalle { display: block; color: var(--text-secondary); font-size: .85rem; min-height: 2.6em; }
+.trabajo-item .cifra { font-weight: 800; font-size: 1.05rem; }
+.trabajo-barra { height: .65rem; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-subtle);
+  margin: .45rem 0 .35rem; overflow: hidden; }
+.trabajo-barra span { display: block; height: 100%; border-radius: 999px; }
+.trabajo-barra .tablero { background: var(--hl-enter-border); }
+.trabajo-barra .revisado { background: var(--accent); }
+@media (max-width: 760px) { .trabajo { grid-template-columns: 1fr; } }
+
 /* Enunciado de los ejemplos con historia */
 .historia { background: var(--bg-subtle); border-left: 5px solid var(--accent); border-radius: 8px;
   padding: .8rem 1rem; font-size: 1rem; line-height: 1.6; color: var(--text-primary); margin-bottom: .7rem; }

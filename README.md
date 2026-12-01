@@ -25,7 +25,7 @@ Todas las cuentas se hacen con fracciones exactas, así que la aplicación muest
 | Casos sin solución única | Mensajes claros para problemas infactibles, no acotados, con óptimos múltiples o degenerados. |
 | Interfaz gráfica | Aplicación web con tarjetas, pestañas y modo claro u oscuro. En el paso a paso, las tarjetas de justificación van en cuadrícula con un color por acción, cada iteración entra con una transición suave, la fila y la columna bajo el cursor se iluminan y la columna de variables básicas queda fija al desplazarse. Trae **ejemplos con historia**: situaciones reales contadas en palabras que el estudiante debe plantear por su cuenta (variables, objetivo y restricciones). La app revisa el planteamiento, acepta formas equivalentes y explica cada error; también se puede ver el planteamiento correcto para compararlo con el propio intento. |
 
-**Bonificaciones incluidas:** los dos métodos con una pestaña que compara sus iteraciones, fracciones exactas en todo el paso a paso, exportación del paso a paso a PDF y carga y guardado de problemas en JSON.
+**Bonificaciones incluidas:** los dos métodos con una pestaña que compara sus iteraciones y el trabajo que hace cada uno, fracciones exactas en todo el paso a paso, exportación del paso a paso a PDF y carga y guardado de problemas en JSON.
 
 ## Requisitos
 
@@ -98,7 +98,7 @@ El paso a paso completo, con capturas de dos problemas resueltos, está en el [m
 
 ## Pruebas
 
-El proyecto incluye 68 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
+El proyecto incluye 74 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
 
 ```
 python -m pytest -q tests
@@ -122,7 +122,7 @@ Las pruebas revisan los siete problemas del enunciado, comparan cientos de probl
 | `resultado.py` | Lectura del resultado final: infactible, no acotado, óptimos múltiples y degeneración. |
 | `valor_m.py` | Números de la forma a + bM, con M como símbolo. |
 | `sensibilidad.py` | Precios sombra, costos reducidos y rangos. |
-| `comparacion.py` | Comparación iteración por iteración de los dos métodos. |
+| `comparacion.py` | Comparación de los dos métodos: mismo recorrido y trabajo por iteración de cada uno. |
 | `grafico.py` | Método gráfico interactivo con Plotly (solo para dos variables). |
 | `reporte.py` | Reporte del paso a paso en texto y PDF. |
 | `ejemplos.py` | Los siete problemas del enunciado. |

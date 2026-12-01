@@ -71,7 +71,7 @@ def _clases(*clases: str) -> str:
 
 
 def tablero_html(res: dict[str, Any], paso: dict[str, Any], columna_elegida: Optional[Marca] = None,
-                 fila_elegida: Optional[Marca] = None) -> str:
+                 fila_elegida: Optional[Marca] = None, columnas_binv: Sequence[int] = ()) -> str:
     """Tablero de la Gran M con la columna que entra, la fila que sale y el pivote resaltados.
 
     Además del color, la columna lleva "↓ entra" y la fila "← sale", para que
@@ -82,6 +82,8 @@ def tablero_html(res: dict[str, Any], paso: dict[str, Any], columna_elegida: Opt
             estudiante para entrar y si acertó: se marca con borde verde y ✓,
             o con fondo rojo suave y ✗.
         fila_elegida: Igual, para la fila que eligió para salir.
+        columnas_binv: Columnas de la base inicial, que en el tablero contienen
+            B⁻¹; se marcan con borde punteado al comparar con el simplex revisado.
     """
     nombres, tipos = res["names"], res["kinds"]
     entra, sale = paso["enter"], paso["leave"]
@@ -91,6 +93,10 @@ def tablero_html(res: dict[str, Any], paso: dict[str, Any], columna_elegida: Opt
     razon_min = min(validas) if validas and hay_pivote else None
     marca_col = {columna_elegida[0]: columna_elegida[1]} if columna_elegida else {}
     marca_fila = {fila_elegida[0]: fila_elegida[1]} if fila_elegida else {}
+    binv = set(columnas_binv)
+
+    def clase_binv(j: int) -> str:
+        return "col-binv" if j in binv else ""
 
     def clase_columna(j: int) -> str:
         if j not in marca_col:
@@ -106,7 +112,7 @@ def tablero_html(res: dict[str, Any], paso: dict[str, Any], columna_elegida: Opt
     marcas = "".join(f'<th class="{_clases("marca entra", clase_columna(j) and clase_columna(j) + "-txt")}">'
                      f'{texto_marca(j)}</th>' for j in range(len(nombres)))
     encabezado_marcas = f'<tr><th class="marca"></th>{marcas}<th class="marca"></th><th class="marca"></th><th class="marca"></th></tr>'
-    columnas = "".join(f'<th class="{_clases("col-entra" if j == entra else "", clase_columna(j))}">'
+    columnas = "".join(f'<th class="{_clases("col-entra" if j == entra else "", clase_columna(j), clase_binv(j))}">'
                        f'{chip_variable(n, t)}</th>' for j, (n, t) in enumerate(zip(nombres, tipos)))
     encabezado = f"<tr><th>Base</th>{columnas}<th>LD</th><th>Razón</th><th></th></tr>"
 
@@ -116,7 +122,7 @@ def tablero_html(res: dict[str, Any], paso: dict[str, Any], columna_elegida: Opt
         celdas = []
         for j, valor in enumerate(fila):
             clase = "pivote" if (es_sale and j == entra) else ("col-entra" if j == entra else "")
-            celdas.append(f'<td class="{_clases(clase, clase_columna(j))}">{html_fraccion(valor)}</td>')
+            celdas.append(f'<td class="{_clases(clase, clase_columna(j), clase_binv(j))}">{html_fraccion(valor)}</td>')
         razon = razones[i]
         clase_razon = "razon-min" if razon is not None and razon == razon_min else ""
         texto_razon = "—" if razon is None else html_fraccion(razon)
@@ -132,7 +138,8 @@ def tablero_html(res: dict[str, Any], paso: dict[str, Any], columna_elegida: Opt
                      f'<td>{html_fraccion(paso["rhs"][i])}</td><td class="{clase_razon}">{texto_razon}</td>'
                      f'<td class="marca-sale">{marca}</td></tr>')
 
-    costos = "".join(f'<td class="{_clases("col-entra" if j == entra else "", clase_columna(j))}">{html_valor(d)}</td>'
+    costos = "".join(f'<td class="{_clases("col-entra" if j == entra else "", clase_columna(j), clase_binv(j))}">'
+                     f'{html_valor(d)}</td>'
                      for j, d in enumerate(paso["d"]))
     filas.append(f'<tr class="fila-z"><td>z<sub>j</sub> − c<sub>j</sub></td>{costos}'
                  f'<td>{html_valor(paso["z"])}</td><td></td><td></td></tr>')

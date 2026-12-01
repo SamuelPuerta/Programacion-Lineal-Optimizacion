@@ -409,3 +409,24 @@ def test_tablero_marca_las_elecciones_del_estudiante():
     assert "prueba-ok" in html_ok and "prueba-fila-ok" in html_ok and "↓ entra ✓" in html_ok
     html_mal = tablero_html(r, paso, columna_elegida=(0, False), fila_elegida=(0, False))
     assert "prueba-mal" in html_mal and "prueba-fila-mal" in html_mal and "✗ su elección" in html_mal
+
+
+# ---------------- comparación: mismo camino, distinto trabajo ----------------
+from comparacion import proyeccion, trabajo_por_iteracion
+
+
+@pytest.mark.parametrize("i", [1, 2, 3, 6, 7])
+def test_columnas_de_la_base_inicial_del_tablero_son_b_inversa(i):
+    pr = P(i); gm, rv = resolver(pr), resolver_revisado(pr)
+    for paso_gm, paso_rv in zip(gm["steps"], rv["steps"]):
+        bloque = [[fila[j] for j in gm["init_basis"]] for fila in paso_gm["T"]]
+        assert bloque == paso_rv["B_inv"]
+
+
+def test_trabajo_por_iteracion():
+    tablero, revisado = trabajo_por_iteracion(3, 6)           # ejemplo 2: 3 restricciones, 6 columnas
+    assert (tablero.columnas, tablero.numeros) == (6, 28) and (revisado.columnas, revisado.numeros) == (1, 21)
+    veces = [f["veces"] for f in proyeccion()]
+    assert veces == sorted(veces) and veces[-1] > 30               # la ventaja crece con el tamaño
+    datos = comparar(P(2), resolver(P(2)), resolver_revisado(P(2)))
+    assert datos["trabajo"] == (tablero, revisado) and "una sola" in datos["conclusion"]
