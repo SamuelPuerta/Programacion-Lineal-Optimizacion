@@ -19,7 +19,7 @@ GRID = "rgba(128,128,128,0.25)"
 ZERO = "rgba(130,130,130,0.85)"
 VERTEX = "#8e44ad"
 OPTIMAL = "#e74c3c"
-RECORRIDO = "#0D9488"
+RECORRIDO = "#DB2777"  # color propio: no se confunde con la región ni con las restricciones
 REGION_FILL = "rgba(46, 204, 113, 0.28)"
 REGION_LINE = "rgba(39, 174, 96, 0.95)"
 
@@ -280,13 +280,13 @@ def grafico(p, res, recorrido=False):
         fig.add_trace(go.Scatter(
             x=[float(q["x1"]) for q in puntos], y=[float(q["x2"]) for q in puntos],
             mode="lines+markers+text", name="Recorrido del simplex",
-            line=dict(color=RECORRIDO, width=3),
+            line=dict(color=RECORRIDO, width=4),
             marker=dict(size=[13] + [16] * (len(puntos) - 1), color=RECORRIDO,
                         symbol=["circle" if q["factible"] else "circle-open" for q in puntos[:1]]
                         + ["arrow" if q["factible"] else "arrow-open" for q in puntos[1:]],
                         angleref="previous", line=dict(color=RECORRIDO, width=2)),
             text=[str(q["k"]) for q in puntos], textposition="bottom right",
-            textfont=dict(size=14, color=RECORRIDO),
+            textfont=dict(size=16, color=RECORRIDO, weight="bold"),
             hovertext=[f"Iteración {q['k']}: ({_f(q['x1'])}, {_f(q['x2'])}), Z = {_f(q['z'])}"
                        + ("" if q["factible"] else "<br>fuera de la región: aún hay artificiales positivas")
                        for q in puntos],

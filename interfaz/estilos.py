@@ -148,6 +148,10 @@ table.tablero td.razon-min { color: var(--sale); font-weight: 800; }
 table.tablero tbody tr td.pivote { background: var(--pivote-fondo); color: var(--pivote-texto); font-weight: 800;
   outline: 3px solid var(--pivote-borde); outline-offset: -3px; }
 
+/* Enunciado de los ejemplos con historia */
+.historia { background: var(--superficie-2); border-left: 5px solid var(--acento); border-radius: 8px;
+  padding: .8rem 1rem; font-size: 1rem; line-height: 1.6; color: var(--texto); margin-bottom: .7rem; }
+
 /* Tarjetas de decisión del paso a paso */
 .decision { border-left: 5px solid var(--texto-suave); background: var(--superficie-2); border-radius: 8px;
   padding: .65rem .85rem; margin-bottom: .6rem; color: var(--texto); }

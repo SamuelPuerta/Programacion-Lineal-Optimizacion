@@ -311,3 +311,30 @@ def test_ui_modo_pon_a_prueba(metodo):
     [b for b in at.button if b.key.startswith("pq_comprobar_")][0].click().run()
     assert not at.exception and any("razón" in e.value for e in at.error)
     assert any("Aciertos: 1 de 2" in m.value for m in at.markdown)
+
+
+# ---------------- ejemplos con historia ----------------
+from historias import HISTORIAS, interpretar as interpretar_historia
+
+ESPERADO_HISTORIAS = {"La panadería del barrio": 3380, "El alimento para mascotas": 12,
+                      "El abono del vivero": F(17, 5), "El taller de muebles": 1350}
+
+
+@pytest.mark.parametrize("clave", list(HISTORIAS))
+def test_historias_se_resuelven_y_se_interpretan(clave):
+    h = HISTORIAS[clave]; pr, e = desde_dict(h.problema)
+    assert not e and len(h.variables) == pr.n and len(h.restricciones) == pr.m
+    r = resolver(pr); assert r["status"] == "optimal" and r["Z"] == ESPERADO_HISTORIAS[h.titulo]
+    frases = interpretar_historia(h, r, sensibilidad(pr, r))
+    assert frases[0].startswith("La mejor decisión") and not any(" de el " in f for f in frases)
+
+
+def test_ui_historia_aparece_y_se_oculta_al_editar():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(os.path.join(os.path.dirname(__file__), "..", "app.py"), default_timeout=60).run()
+    at.selectbox(key="sel_hist").select(list(HISTORIAS)[1]).run(); at.button(key="btn_hist").click().run()
+    assert not at.exception
+    textos = " ".join(m.value for m in at.markdown)
+    assert "concentrado para perros" in textos and "La mejor decisión" in textos
+    at.radio(key="opt").set_value("Max").run()                       # el problema cambia
+    assert not at.exception and "concentrado para perros" not in " ".join(m.value for m in at.markdown)

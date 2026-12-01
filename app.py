@@ -8,6 +8,7 @@ import streamlit as st
 from ejemplos import EJEMPLOS
 from entrada_texto import ErrorDeLectura, a_texto, interpretar
 from forma_estandar import construir_forma_estandar
+from historias import HISTORIAS, Historia
 from interfaz import paso_a_paso, secciones
 from interfaz.componentes import html, pod, titulo_pod
 from interfaz.estilos import CLARO, OSCURO, aplicar_estilos
@@ -35,10 +36,24 @@ def cargar(datos: dict) -> None:
     ss.cons = pd.DataFrame([[*map(str, datos["A"][i]), SIMB[datos["sense"][i]], str(datos["b"][i])] for i in range(m)],
                            columns=nombres_x(n) + ["Sentido", "LD"])
     ss.ver = ss.get("ver", 0) + 1
+    ss.historia = None
 
 
 def al_elegir_ejemplo() -> None:
     cargar(EJEMPLOS[ss.sel_ej])
+
+
+def al_elegir_historia() -> None:
+    cargar(HISTORIAS[ss.sel_hist].problema)
+    ss.historia = ss.sel_hist
+
+
+def historia_vigente(problema) -> Historia | None:
+    """La historia cargada, solo si el problema no se ha modificado desde que se cargó."""
+    historia = HISTORIAS.get(ss.get("historia"))
+    if historia is None or desde_dict(historia.problema)[0].to_dict() != problema.to_dict():
+        return None
+    return historia
 
 
 def al_cargar_archivo() -> None:
@@ -92,6 +107,9 @@ with st.sidebar:
     st.header("Cargar problema")
     st.selectbox("Ejemplos del enunciado", list(EJEMPLOS), key="sel_ej")
     st.button("Cargar ejemplo", on_click=al_elegir_ejemplo, key="btn_ej", width="stretch")
+    st.selectbox("Ejemplos con historia", list(HISTORIAS), key="sel_hist",
+                 help="Situaciones reales contadas en palabras, para practicar cómo se plantea el modelo.")
+    st.button("Cargar historia", on_click=al_elegir_historia, key="btn_hist", width="stretch")
     st.file_uploader("Archivo JSON", type="json", key="upl")
     st.button("Cargar archivo", on_click=al_cargar_archivo, key="btn_arch", width="stretch")
     for error in ss.get("err_carga") or []:
@@ -159,6 +177,12 @@ if errores:
 
 # ---------------------------------------------------------------- resolución
 
+historia = historia_vigente(pr)
+if historia:
+    with pod("historia"):
+        titulo_pod(f"📖 {historia.titulo}", "Del enunciado al modelo")
+        secciones.historia_planteamiento(historia, pr)
+
 with pod("interpretacion"):
     titulo_pod("Interpretación de la entrada", f"{pr.n} variables · {pr.m} restricciones")
     st.latex(paso_a_paso.interpretacion_latex(pr))
@@ -176,6 +200,11 @@ with pod("resultado"):
     secciones.estado(res)
     secciones.solucion(pr, res)
     secciones.avisos_especiales(res)
+
+if historia:
+    with pod("lectura"):
+        titulo_pod("¿Qué significa la respuesta?", historia.titulo)
+        secciones.historia_lectura(historia, res, sens)
 
 pestanas = st.tabs(["🧮 Paso a paso", "📈 Método gráfico", "🎯 Sensibilidad", "⚖️ Comparar métodos", "⬇️ Exportar"])
 

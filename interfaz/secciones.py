@@ -4,15 +4,19 @@ from __future__ import annotations
 import hashlib
 import json
 from fractions import Fraction
+from html import escape
 from typing import Any, Optional
 
 import streamlit as st
 
 from comparacion import comparar
+from formato import expresion_lineal
 from grafico import grafico
+from historias import Historia
+from historias import interpretar as interpretar_historia
 from interfaz.componentes import html, pod, tabla_simple, tarjeta, titulo_pod
 from interfaz.estilos import estilo_grafico
-from interfaz.notacion import html_fraccion, html_valor, nombre_unicode, subindice
+from interfaz.notacion import html_fraccion, html_valor, latex_expresion, nombre_unicode, subindice
 from modelo import SIMB, Problema, construir
 from reporte import pdf_bytes, texto
 from simplex import resolver
@@ -91,7 +95,7 @@ def metodo_grafico(p: Problema, res: dict[str, Any]) -> None:
         st.warning(info["mensaje"])
     html('<p class="leyenda">Mueva el control "Paso" bajo la gráfica para ver cómo cada restricción recorta '
          'la región factible, luego los vértices con su Z, la recta de isoutilidad en el óptimo y, al final, '
-         'el <b>recorrido del simplex</b>: las flechas verdes numeradas muestran por qué vértices pasa el método.</p>')
+         'el <b>recorrido del simplex</b>: las flechas rosadas numeradas muestran por qué vértices pasa el método.</p>')
     estilo_grafico(fig)
     st.plotly_chart(fig, width="stretch", theme=None)
 
@@ -260,3 +264,33 @@ def exportar(p: Problema, res: dict[str, Any], sens: Optional[dict[str, Any]]) -
     with derecha:
         st.download_button("Guardar el problema (JSON)", json.dumps(p.to_dict(), indent=1), "problema.json",
                            "application/json", width="stretch", icon="💾")
+
+
+# ---------------------------------------------------------------- ejemplos con historia
+
+def historia_planteamiento(historia: Historia, p: Problema) -> None:
+    """La situación en palabras y, en un desplegable, cómo se traduce cada parte al modelo."""
+    html(f'<div class="historia">{escape(historia.situacion)}</div>')
+    with st.expander("🧩 Intente plantear el modelo usted mismo y luego ábralo para comparar"):
+        nombres = [f"x{j + 1}" for j in range(p.n)]
+        decisiones = "".join(f"<li><b>{nombre_unicode(n)}</b> = {escape(v.significado)}</li>"
+                             for n, v in zip(nombres, historia.variables))
+        html(f"<p><b>1. ¿Qué se decide?</b> Las variables de decisión:</p><ul>{decisiones}</ul>"
+             f"<p><b>2. ¿Qué se busca?</b> {escape(historia.objetivo).capitalize()}:</p>")
+        operador = r"\max" if p.maximize else r"\min"
+        st.latex(f"{operador}\\; Z = {latex_expresion(p.c, nombres)}")
+        filas = [[escape(r.enunciado), f"{expresion_lineal(fila, [nombre_unicode(n) for n in nombres])} "
+                                       f"{SIMB[s]} {html_fraccion(b)}"]
+                 for r, fila, s, b in zip(historia.restricciones, p.A, p.sense, p.b)]
+        html("<p><b>3. ¿Qué lo limita?</b> Cada condición del enunciado se vuelve una restricción:</p>"
+             + tabla_simple(["En palabras", "En el modelo"], filas)
+             + '<p class="leyenda">Además, ninguna cantidad puede ser negativa: todas las variables son ≥ 0.</p>')
+
+
+def historia_lectura(historia: Historia, res: dict[str, Any], sens: Optional[dict[str, Any]]) -> None:
+    """La solución óptima traducida otra vez a la situación de la historia."""
+    frases = interpretar_historia(historia, res, sens)
+    if frases:
+        html("<ul>" + "".join(f"<li>{escape(f)}</li>" for f in frases) + "</ul>")
+    else:
+        st.info("Este problema no tiene una solución óptima que interpretar.")

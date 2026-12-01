@@ -18,12 +18,12 @@ Todas las cuentas se hacen con fracciones exactas, así que la aplicación muest
 | --- | --- |
 | Recibir y validar el problema | Max o Min, hasta 15 variables y 15 restricciones, con ≤, ≥ o = y lados derechos de cualquier signo. El problema se escribe como texto o se edita en una tabla. Los campos vacíos, los valores no numéricos y las dimensiones inconsistentes se avisan con mensajes claros. |
 | Método propio | Gran M con tablero y simplex revisado, con fracciones exactas y la M tratada como símbolo, no como un número grande. |
-| Solución directa o paso a paso | El usuario elige el modo. El paso a paso muestra la forma estándar y cada iteración con la variable que entra, la prueba de la razón mínima, la variable que sale, el pivote, el tablero (o B⁻¹, π y la matriz E en el revisado) y las operaciones de fila, cada decisión explicada en palabras. |
+| Solución directa o paso a paso | El usuario elige el modo. El paso a paso muestra la forma estándar y cada iteración con la variable que entra, la prueba de la razón mínima, la variable que sale, el pivote, el tablero (o B⁻¹, π y la matriz E en el revisado) y las operaciones de fila, cada decisión explicada en palabras. Incluye una guía de lectura, leyendas de colores y el modo **Pon a prueba**, en el que el estudiante decide qué variable entra y cuál sale antes de ver la respuesta. |
 | Solución óptima | Valor de cada variable, valor de Z y holgura o exceso de cada restricción, indicando si la restricción está activa. |
-| Método gráfico | Con dos variables: región factible sombreada, restricciones con nombre, vértices con su Z y recta de isoutilidad en el óptimo, con una línea de tiempo que la construye paso a paso. Con más de dos variables avisa que no aplica. |
+| Método gráfico | Con dos variables: región factible sombreada, restricciones con nombre, vértices con su Z y recta de isoutilidad en el óptimo, con una línea de tiempo que la construye paso a paso y termina mostrando el **recorrido del simplex**: los vértices que visita el método, numerados por iteración. Con más de dos variables avisa que no aplica. |
 | Análisis de sensibilidad | Precios sombra, costos reducidos, rangos de los coeficientes de Z y de los lados derechos, con su interpretación y un simulador de cambios. |
 | Casos sin solución única | Mensajes claros para problemas infactibles, no acotados, con óptimos múltiples o degenerados. |
-| Interfaz gráfica | Aplicación web con tarjetas, pestañas, modo claro y modo oscuro, y colores con buen contraste. |
+| Interfaz gráfica | Aplicación web con tarjetas, pestañas, modo claro y modo oscuro, y colores con buen contraste. Trae **ejemplos con historia**: situaciones reales contadas en palabras que muestran cómo se plantea el modelo y qué significa la respuesta. |
 
 **Bonificaciones incluidas:** los dos métodos con una pestaña que compara sus iteraciones, fracciones exactas en todo el paso a paso, exportación del paso a paso a PDF y carga y guardado de problemas en JSON.
 
@@ -74,13 +74,14 @@ El navegador abre la aplicación en `http://localhost:8501`. Por ahora la aplica
    Se aceptan `<=`, `>=`, `=`, `≤`, `≥`, fracciones como `2/5`, decimales con punto o coma y las palabras "s.a." o "sujeto a". La no negatividad se asume siempre.
 2. Revisar la **interpretación** del modelo y elegir el **método** y el **modo**.
 3. Recorrer las pestañas: **Paso a paso**, **Método gráfico**, **Sensibilidad**, **Comparar métodos** y **Exportar**.
-4. Cambiar entre modo claro y oscuro con el botón de la esquina superior derecha.
+4. Para practicar, activar el modo **Pon a prueba** en el paso a paso, o cargar un **ejemplo con historia** desde la barra lateral.
+5. Cambiar entre modo claro y oscuro con el botón de la esquina superior derecha.
 
 El paso a paso completo, con capturas de dos problemas resueltos, está en el [manual de usuario](docs/manual_usuario.tex).
 
 ## Pruebas
 
-El proyecto incluye 45 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
+El proyecto incluye 63 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
 
 ```
 python -m pytest -q tests
@@ -93,7 +94,7 @@ Las pruebas revisan los siete problemas del enunciado, comparan cientos de probl
 | Archivo o carpeta | Para qué sirve |
 | --- | --- |
 | `app.py` | Página principal: organiza la entrada, el resultado y las pestañas. |
-| `interfaz/` | Estilos y temas, notación (fracciones y LaTeX), componentes y secciones de la página. |
+| `interfaz/` | Estilos y temas, notación (fracciones y LaTeX), componentes, secciones de la página y el modo Pon a prueba. |
 | `modelo.py` | Representación del problema, validación de la entrada y lectura o escritura en JSON. |
 | `entrada_texto.py` | Lectura del problema escrito como texto. |
 | `forma_estandar.py` | Conversión a forma estándar: holguras, excesos, artificiales y paso de Min a Max. |
@@ -108,6 +109,7 @@ Las pruebas revisan los siete problemas del enunciado, comparan cientos de probl
 | `grafico.py` | Método gráfico interactivo con Plotly (solo para dos variables). |
 | `reporte.py` | Reporte del paso a paso en texto y PDF. |
 | `ejemplos.py` | Los siete problemas del enunciado. |
+| `historias.py` | Ejemplos con historia: el enunciado en palabras, su modelo y la lectura de la solución. |
 | `tests/` | Pruebas automáticas. |
 | `docs/` | Manual de usuario y artículo técnico. |
 
