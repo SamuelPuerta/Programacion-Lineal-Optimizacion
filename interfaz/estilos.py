@@ -114,7 +114,20 @@ h1, h2, h3, h4, h5, [data-testid="stMarkdownContainer"], [data-testid="stWidgetL
 .chip.tipo-s { color: var(--tipo-s); background: var(--tipo-s-fondo); }
 .chip.tipo-e { color: var(--tipo-e); background: var(--tipo-e-fondo); }
 .chip.tipo-a { color: var(--tipo-a); background: var(--tipo-a-fondo); }
+.chip[title] { cursor: help; }
 .leyenda { color: var(--texto-suave); font-size: .85rem; }
+
+/* Leyenda visual del paso a paso: muestra el color real de cada resaltado */
+.leyenda-visual { display: flex; flex-wrap: wrap; gap: .45rem 1.2rem; align-items: center; font-size: .86rem;
+  color: var(--texto); background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 10px;
+  padding: .55rem .85rem; margin: .2rem 0 .8rem; }
+.leyenda-visual .item { display: inline-flex; align-items: center; gap: .4rem; }
+.leyenda-visual .titulo { font-weight: 700; margin-right: .2rem; }
+.muestra { display: inline-block; width: 1.7rem; height: 1.05rem; border-radius: 4px; border: 1px solid var(--borde); }
+.muestra.entra { background: var(--entra-fondo); border: 2px solid var(--entra); }
+.muestra.sale { background: var(--sale-fondo); border: 2px solid var(--sale); }
+.muestra.pivote { background: var(--pivote-fondo); border: 2px solid var(--pivote-borde); }
+.muestra.fila-z { background: var(--fila-z); border-top: 3px solid var(--texto-suave); }
 
 /* Tablero simplex y tablas */
 .tabla-wrap { overflow-x: auto; }

@@ -30,6 +30,17 @@ def tarjeta(clase: str, titulo: str, cuerpo_html: str, numero: int | None = None
     html(f'<div class="decision {clase}"><h4>{marca}{titulo}</h4>{cuerpo_html}</div>')
 
 
+def muestra_color(clase: str) -> str:
+    """Pequeño rectángulo con el mismo color de un resaltado del tablero (entra, sale, pivote, fila-z)."""
+    return f'<span class="muestra {clase}"></span>'
+
+
+def leyenda_visual(elementos: Sequence[tuple[str, str]]) -> str:
+    """Leyenda de una línea: cada elemento es (muestra en HTML, explicación)."""
+    items = "".join(f'<span class="item">{muestra}<span>{texto}</span></span>' for muestra, texto in elementos)
+    return f'<div class="leyenda-visual">{items}</div>'
+
+
 def barra_progreso(total: int, actual: int, etiquetas: Sequence[str]) -> None:
     """Fila de casillas: iteraciones ya hechas, la actual y las que faltan."""
     casillas = []

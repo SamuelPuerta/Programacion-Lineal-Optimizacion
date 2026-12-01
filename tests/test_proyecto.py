@@ -238,3 +238,12 @@ def test_ui_tema_oscuro_desde_la_url():
     assert not at.exception and at.session_state["tema"] == "oscuro"
     assert any("#121212" in m.value for m in at.markdown)
     at.radio(key="modo_sol").set_value("Paso a paso").run(); assert not at.exception
+
+
+@pytest.mark.parametrize("metodo", [resolver, resolver_revisado])
+def test_paso_final_infactible_no_dice_optimo(metodo):
+    r = metodo(P(4)); ultimo = r["steps"][-1]
+    assert r["status"] == "infeasible" and ultimo.get("infactible")
+    assert "infactible" in ultimo["texto"] and "a2 = 3" in ultimo["texto"]
+    assert "Se alcanzó el óptimo" not in ultimo["texto"]
+    assert not resolver(P(1))["steps"][-1].get("infactible")        # un óptimo normal no cambia

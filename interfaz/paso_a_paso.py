@@ -6,8 +6,8 @@ from typing import Any
 import streamlit as st
 
 from forma_estandar import ARTIFICIAL, EXCESO, HOLGURA, FormaEstandar
-from interfaz.componentes import (barra_progreso, html, lista_operaciones, tabla_simple, tablero_html,
-                                  tarjeta)
+from interfaz.componentes import (barra_progreso, html, leyenda_visual, lista_operaciones, muestra_color,
+                                  tabla_simple, tablero_html, tarjeta)
 from interfaz.notacion import (SIMBOLO_LATEX, chip_variable, html_fraccion, html_valor, latex_expresion,
                                latex_matriz, latex_valor, latex_vector_columna, latex_vector_fila,
                                nombre_latex, nombre_unicode)
@@ -22,13 +22,20 @@ _EXPLICACION_TIPO = {
 }
 
 
+_TIPOS_LEYENDA = [("x", "x", "original"), ("s", HOLGURA, "holgura"), ("e", EXCESO, "exceso"),
+                  ("a", ARTIFICIAL, "artificial")]
+
+
+def _leyenda_tipos() -> str:
+    elementos = [('<span class="titulo">Colores de las variables</span>', "")]
+    elementos += [(chip_variable(letra, tipo), nombre) for letra, tipo, nombre in _TIPOS_LEYENDA]
+    elementos.append(("", "· pase el cursor sobre cualquier variable para ver qué representa"))
+    return leyenda_visual(elementos)
+
+
 def forma_estandar(p: Problema, forma: FormaEstandar) -> None:
     """Explica, en orden, cómo se llega del problema original a la forma estándar."""
-    html('<p class="leyenda">Tipos de variable: '
-         + chip_variable("x", "x") + " original "
-         + chip_variable("s", HOLGURA) + " holgura "
-         + chip_variable("e", EXCESO) + " exceso "
-         + chip_variable("a", ARTIFICIAL) + " artificial</p>")
+    html(_leyenda_tipos())
 
     pasos = []
     if not p.maximize:
@@ -72,11 +79,63 @@ def _mover(clave: str, delta: int, total: int) -> None:
     st.session_state[clave] = min(max(st.session_state.get(clave, 0) + delta, 0), total - 1)
 
 
+_GUIA_GRAN_M = """
+1. **Mire la fila inferior zⱼ − cⱼ** (costos reducidos). Si hay algún valor negativo, Z todavía puede mejorar.
+2. **La columna con el valor más negativo es la que entra** (azul, marcada con ↓ entra): es la variable que más
+   mejora Z por cada unidad.
+3. **Prueba de la razón mínima:** se divide cada lado derecho (LD) entre el número de esa columna, solo donde ese
+   número es positivo. La fila con la menor razón es la que sale (amarilla, ← sale): su variable es la primera que
+   llegaría a 0.
+4. **El cruce entre la columna que entra y la fila que sale es el pivote** (naranja). Se divide su fila para
+   volverlo 1 y se hacen ceros en el resto de la columna (tarjeta 4); así se obtiene el tablero siguiente.
+5. **Cuando ningún zⱼ − cⱼ es negativo, el método se detiene.** Si no queda ninguna artificial positiva, esa es la
+   solución óptima; si queda alguna, el problema es infactible.
+"""
+
+_GUIA_REVISADO = """
+1. **B⁻¹ es la protagonista:** es la inversa de las columnas de las variables básicas. Con ella se calcula todo lo
+   demás, sin guardar el tablero completo.
+2. **x<sub>B</sub> = B⁻¹b** da el valor actual de las variables básicas, y **π = c<sub>B</sub>·B⁻¹** son los precios duales.
+3. **Tarjeta 1:** con π se calcula el costo reducido de cada no básica, zⱼ − cⱼ = π·aⱼ − cⱼ. Entra la de valor
+   más negativo: aparece encerrada en un círculo y con su fila en azul.
+4. **Tarjeta 2:** solo para la variable que entra se calcula su columna **y = B⁻¹aⱼ**. La razón mínima
+   x<sub>B</sub> ÷ y (solo donde y > 0) indica qué básica sale: su fila queda en amarillo.
+5. **Tarjeta 3:** en lugar de invertir de nuevo, B⁻¹ se actualiza multiplicándola por la matriz **E**.
+6. **Cuando ningún zⱼ − cⱼ es negativo, el método se detiene.** Si no queda ninguna artificial positiva, esa es la
+   solución óptima; si queda alguna, el problema es infactible.
+"""
+
+
+def _leyenda_resaltados(es_revisado: bool) -> str:
+    titulo = ('<span class="titulo">Cómo leer los resaltados</span>', "")
+    elegida = (chip_variable("x1", "x", marcado=True), "variable que entra (encerrada en un círculo)")
+    if es_revisado:
+        elementos = [titulo, elegida,
+                     (muestra_color("entra"), "su fila en la tabla de costos reducidos"),
+                     (muestra_color("sale"), "básica que sale (menor razón)")]
+    else:
+        elementos = [titulo,
+                     (muestra_color("entra"), "↓ columna de la variable que entra"),
+                     (muestra_color("sale"), "← fila de la variable que sale"),
+                     (muestra_color("pivote"), "pivote"),
+                     (muestra_color("fila-z"), "fila z<sub>j</sub> − c<sub>j</sub>: costos reducidos"),
+                     elegida]
+    return leyenda_visual(elementos)
+
+
 def iteraciones(forma: FormaEstandar, res: dict[str, Any], clave: str) -> None:
-    """Navegador de iteraciones (anterior / siguiente / deslizador) o todas a la vez."""
+    """Navegador de iteraciones (anterior / siguiente / deslizador) o todas a la vez.
+
+    Antes de las iteraciones muestra la guía de lectura del método y una
+    leyenda con los colores reales de cada resaltado.
+    """
     pasos = res["steps"]
     total = len(pasos)
     etiquetas = _etiquetas(res)
+    es_revisado = "B_inv" in pasos[0]
+    with st.expander("📖 ¿Cómo leer cada iteración?"):
+        st.markdown(_GUIA_REVISADO if es_revisado else _GUIA_GRAN_M, unsafe_allow_html=True)
+    html(_leyenda_resaltados(es_revisado) + _leyenda_tipos())
     ver_todas = st.toggle("Mostrar todas las iteraciones seguidas", key=f"todas_{clave}")
 
     if ver_todas:
@@ -122,8 +181,6 @@ def _mostrar_paso(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
 
 def _paso_gran_m(res: dict[str, Any], paso: dict[str, Any]) -> None:
     html(tablero_html(res, paso))
-    html('<p class="leyenda">Columna azul (↓ entra): variable que entra · fila amarilla (← sale): '
-         'variable que sale · celda naranja con borde: pivote · fila inferior: costos reducidos z<sub>j</sub> − c<sub>j</sub>.</p>')
     columna = None if paso["enter"] is None else [fila[paso["enter"]] for fila in paso["T"]]
     _decisiones(res, paso, columna, paso["rhs"])
     if paso.get("operaciones"):
@@ -138,8 +195,7 @@ def _decisiones(res: dict[str, Any], paso: dict[str, Any], columna, lados_derech
     entra, sale = paso["enter"], paso["leave"]
 
     if entra is None:
-        tarjeta("optimo", "Prueba de optimalidad: ¡óptimo!",
-                f"<p>{paso['texto']}</p>" + _solucion_del_tablero(res, paso["basis"], lados_derechos))
+        _cierre(res, paso, lados_derechos)
         return
 
     negativos = [j for j, d in enumerate(paso["d"]) if d < 0]
@@ -169,6 +225,16 @@ def _decisiones(res: dict[str, Any], paso: dict[str, Any], columna, lados_derech
                     f"{nombre_unicode(nombres[entra])} crece. Más allá de ese valor se volvería negativa.</p>"
                     + ("<p><b>Empate en la razón mínima:</b> la próxima solución será degenerada.</p>"
                        if "empate" in paso["motivo_salida"] else ""), numero=3)
+
+
+def _cierre(res: dict[str, Any], paso: dict[str, Any], valores: list) -> None:
+    """Tarjeta del último paso: óptimo, o infactible si quedó una artificial positiva."""
+    solucion = _solucion_del_tablero(res, paso["basis"], valores)
+    if paso.get("infactible"):
+        tarjeta("alerta", "El método se detuvo, pero el problema es infactible",
+                f"<p>{paso['motivo_entrada']}</p><p>{paso['motivo_salida']}</p>" + solucion)
+    else:
+        tarjeta("optimo", "Prueba de optimalidad: ¡óptimo!", f"<p>{paso['texto']}</p>" + solucion)
 
 
 def _solucion_del_tablero(res: dict[str, Any], base: list[int], valores: list) -> str:
@@ -208,7 +274,7 @@ def _paso_revisado(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
             + f"<p>{paso['motivo_entrada']}</p>", numero=1)
 
     if entra is None:
-        tarjeta("optimo", "Prueba de optimalidad: ¡óptimo!", _solucion_del_tablero(res, base, paso["xB"]))
+        _cierre(res, paso, paso["xB"])
         return
 
     dos, tres = st.columns(2)

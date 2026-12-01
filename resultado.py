@@ -47,6 +47,8 @@ def armar_resultado(p: Problema, forma: FormaEstandar, final: Tablero, pasos: li
         status = ERROR
     else:
         status = INFEASIBLE if artificial_positiva else OPTIMAL
+        if status == INFEASIBLE:
+            _explicar_infactibilidad(pasos[-1], forma, valores)
 
     resultado = {
         "metodo": metodo, "status": status, "names": forma.nombres, "kinds": forma.tipos,
@@ -66,6 +68,27 @@ def armar_resultado(p: Problema, forma: FormaEstandar, final: Tablero, pasos: li
     )
     resultado.update(_optimo_alternativo(p, forma, final))
     return resultado
+
+
+def _explicar_infactibilidad(paso: dict, forma: FormaEstandar, valores: list[Fraction]) -> None:
+    """Reemplaza el "se alcanzó el óptimo" del último paso por la explicación de la infactibilidad.
+
+    El ciclo del simplex se detiene igual que en un óptimo (ningún costo
+    reducido negativo), pero con una artificial positiva ese punto no es una
+    solución del problema real, y el paso a paso no debe decir lo contrario.
+    """
+    positivas = [f"{forma.nombres[j]} = {valores[j]}" for j in forma.artificiales if valores[j] > 0]
+    if len(positivas) == 1:
+        sujeto = f"la variable artificial {positivas[0]} sigue en la base con valor positivo"
+    else:
+        sujeto = f"las variables artificiales {', '.join(positivas)} siguen en la base con valor positivo"
+    paso["motivo_entrada"] = ("Ningún costo reducido zj - cj es negativo, así que el método ya no puede "
+                              "mejorar Z' y se detiene.")
+    paso["motivo_salida"] = (f"Pero {sujeto}. Las artificiales no existen en el problema real: si el método no "
+                             "logró sacarlas a pesar de la penalización -M, ningún punto cumple todas las "
+                             "restricciones a la vez. El problema es infactible.")
+    paso["texto"] = f"{paso['motivo_entrada']} {paso['motivo_salida']}"
+    paso["infactible"] = True
 
 
 def holguras(p: Problema, x: list[Fraction]) -> list[tuple[str, Fraction]]:

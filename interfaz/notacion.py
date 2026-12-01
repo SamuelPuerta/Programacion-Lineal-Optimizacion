@@ -54,9 +54,28 @@ def html_valor(valor: ValorM | Fraction | int | None) -> str:
     return f"{html_fraccion(valor.constante)} {signo} {termino_m}"
 
 
+_SIGNIFICADO_TIPO = {
+    "x": "variable de decisión del problema original",
+    "s": "holgura{fila}: lo que sobra del recurso en una restricción ≤",
+    "e": "exceso{fila}: lo que se pasa del mínimo en una restricción ≥",
+    "a": "artificial{fila}: variable ficticia para arrancar, penalizada con −M",
+}
+
+
+def significado_variable(nombre: str, tipo: str) -> str:
+    """Texto corto que explica qué representa una variable, p. ej. 's2' → 'holgura de R2: ...'."""
+    numero = re.sub(r"\D", "", nombre)
+    fila = f" de R{numero}" if numero and tipo != "x" else ""
+    return _SIGNIFICADO_TIPO[tipo].format(fila=fila)
+
+
 def chip_variable(nombre: str, tipo: str, marcado: bool = False) -> str:
+    """Etiqueta de color de la variable; al pasar el cursor muestra qué representa."""
     clase = f"chip tipo-{tipo}" + (" marcado" if marcado else "")
-    return f'<span class="{clase}">{nombre_unicode(nombre)}</span>'
+    ayuda = f"{nombre_unicode(nombre)}: {significado_variable(nombre, tipo)}"
+    if marcado:
+        ayuda += " (elegida para entrar a la base)"
+    return f'<span class="{clase}" title="{ayuda}">{nombre_unicode(nombre)}</span>'
 
 
 # ---------------------------------------------------------------- LaTeX
