@@ -169,8 +169,21 @@ def _titulo_paso(res: dict[str, Any], k: int) -> str:
     return f"Iteración {k}" + (f" — {unidad.lower()} final" if es_final else "")
 
 
+def _punto_actual(res: dict[str, Any], paso: dict[str, Any]) -> str:
+    """Con dos variables, el vértice (x1, x2) que corresponde a esta solución básica."""
+    if res["kinds"].count("x") != 2:
+        return ""
+    valores = dict(zip(paso["basis"], paso["rhs"] if "rhs" in paso else paso["xB"]))
+    x1, x2 = valores.get(0, 0), valores.get(1, 0)
+    fuera = any(valores.get(j, 0) > 0 for j in res["art"])
+    nota = " Todavía está fuera de la región factible porque quedan artificiales positivas." if fuera else ""
+    return (f'<p class="leyenda">📍 Esta solución básica es el punto (x₁, x₂) = ({html_fraccion(x1)}, '
+            f'{html_fraccion(x2)}).{nota} En la pestaña <b>Método gráfico</b> se ve el recorrido completo.</p>')
+
+
 def _mostrar_paso(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
     paso = res["steps"][k]
+    html(_punto_actual(res, paso))
     if "B_inv" in paso:
         _paso_revisado(forma, res, k)
     else:

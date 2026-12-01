@@ -247,3 +247,25 @@ def test_paso_final_infactible_no_dice_optimo(metodo):
     assert "infactible" in ultimo["texto"] and "a2 = 3" in ultimo["texto"]
     assert "Se alcanzó el óptimo" not in ultimo["texto"]
     assert not resolver(P(1))["steps"][-1].get("infactible")        # un óptimo normal no cambia
+
+
+# ---------------- recorrido del simplex en el gráfico ----------------
+from grafico import recorrido_simplex
+
+
+def test_recorrido_simplex():
+    pr = P(1); puntos = recorrido_simplex(pr, resolver(pr))
+    assert [(q["x1"], q["x2"]) for q in puntos] == [(0, 0), (0, 30), (42, 16)]
+    assert [q["z"] for q in puntos] == [0, 2400, 3380] and all(q["factible"] for q in puntos)
+    p2 = P(2); r2 = recorrido_simplex(p2, resolver(p2))
+    assert not r2[0]["factible"] and r2[-1]["factible"] and (r2[-1]["x1"], r2[-1]["x2"]) == (F(2, 5), F(9, 5))
+
+
+@pytest.mark.parametrize("i", [1, 2, 4, 5, 6, 7])
+def test_recorrido_igual_en_ambos_metodos_y_en_la_grafica(i):
+    pr = P(i)
+    assert recorrido_simplex(pr, resolver(pr)) == recorrido_simplex(pr, resolver_revisado(pr))
+    fig, info = grafico(pr, resolver(pr), recorrido=True)
+    pasos = fig.layout.sliders[0].steps
+    assert pasos[-1].label == "Recorrido" and all(pasos[-1].args[0]["visible"][-1:])
+    assert fig.to_json()

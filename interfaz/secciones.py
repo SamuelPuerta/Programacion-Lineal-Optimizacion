@@ -83,23 +83,56 @@ def _aprox(valor: Fraction) -> str:
 # ---------------------------------------------------------------- gráfico
 
 def metodo_grafico(p: Problema, res: dict[str, Any]) -> None:
-    fig, info = grafico(p, res)
+    fig, info = grafico(p, res, recorrido=True)
     if fig is None:
         st.info(info["mensaje"] + " Use las pestañas de paso a paso y sensibilidad.", icon="📐")
         return
     if info["mensaje"]:
         st.warning(info["mensaje"])
     html('<p class="leyenda">Mueva el control "Paso" bajo la gráfica para ver cómo cada restricción recorta '
-         'la región factible, luego los vértices con su Z y por último la recta de isoutilidad en el óptimo.</p>')
+         'la región factible, luego los vértices con su Z, la recta de isoutilidad en el óptimo y, al final, '
+         'el <b>recorrido del simplex</b>: las flechas verdes numeradas muestran por qué vértices pasa el método.</p>')
     estilo_grafico(fig)
     st.plotly_chart(fig, width="stretch", theme=None)
-    if info["vertices"]:
-        mejor = None
-        if res["status"] == "optimal":
-            mejor = {i for i, (_, _, z) in enumerate(info["vertices"]) if z == res["Z"]}
-        filas = [[f"({html_fraccion(x1)}, {html_fraccion(x2)})", html_fraccion(z),
-                  "★ óptimo" if mejor and i in mejor else ""] for i, (x1, x2, z) in enumerate(info["vertices"])]
-        html("<b>Vértices de la región factible</b>" + tabla_simple(["(x₁, x₂)", "Z", ""], filas))
+
+    izquierda, derecha = st.columns([3, 2])
+    with izquierda:
+        _tabla_recorrido(res, info["recorrido"])
+    with derecha:
+        if info["vertices"]:
+            mejor = set()
+            if res["status"] == "optimal":
+                mejor = {i for i, (_, _, z) in enumerate(info["vertices"]) if z == res["Z"]}
+            filas = [[f"({html_fraccion(x1)}, {html_fraccion(x2)})", html_fraccion(z),
+                      "★ óptimo" if i in mejor else ""] for i, (x1, x2, z) in enumerate(info["vertices"])]
+            html("<b>Vértices de la región factible</b>" + tabla_simple(["(x₁, x₂)", "Z", ""], filas))
+
+
+def _tabla_recorrido(res: dict[str, Any], puntos: list[dict[str, Any]]) -> None:
+    """Tabla del recorrido: punto de cada iteración, su Z y qué cambió en la base."""
+    filas = []
+    for punto, paso in zip(puntos, res["steps"]):
+        if paso["enter"] is None:
+            cambio = "se detiene"
+        elif paso["leave"] is None:
+            cambio = f"entra {nombre_unicode(res['names'][paso['enter']])}: no acotado"
+        else:
+            cambio = (f"entra {nombre_unicode(res['names'][paso['enter']])}, "
+                      f"sale {nombre_unicode(res['names'][paso['basis'][paso['leave']]])}")
+        lugar = "sí" if punto["factible"] else "no (artificial > 0)"
+        filas.append([str(punto["k"]), f"({html_fraccion(punto['x1'])}, {html_fraccion(punto['x2'])})",
+                      html_fraccion(punto["z"]), lugar, cambio])
+    repetidos = any(a["x1"] == b["x1"] and a["x2"] == b["x2"] for a, b in zip(puntos, puntos[1:]))
+    html("<b>Recorrido del simplex</b>"
+         + tabla_simple(["Iter.", "Punto", "Z", "¿En la región?", "Qué pasa"], filas)
+         + '<p class="leyenda">La Gran M y el simplex revisado recorren exactamente estos mismos puntos: usan las '
+           'mismas reglas y solo cambia cómo hacen las cuentas. Cada iteración salta a un vértice vecino que '
+           'mejora Z (o lo mantiene igual).'
+         + (" Los puntos fuera de la región aparecen mientras quedan artificiales positivas: el método todavía "
+            "está buscando un punto factible." if not all(q["factible"] for q in puntos) else "")
+         + (" Cuando dos iteraciones seguidas dan el mismo punto, el paso fue <b>degenerado</b>: cambió la base "
+            "pero no el vértice." if repetidos else "")
+         + "</p>")
 
 
 # ---------------------------------------------------------------- sensibilidad

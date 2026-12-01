@@ -19,6 +19,7 @@ GRID = "rgba(128,128,128,0.25)"
 ZERO = "rgba(130,130,130,0.85)"
 VERTEX = "#8e44ad"
 OPTIMAL = "#e74c3c"
+RECORRIDO = "#0D9488"
 REGION_FILL = "rgba(46, 204, 113, 0.28)"
 REGION_LINE = "rgba(39, 174, 96, 0.95)"
 
@@ -141,16 +142,45 @@ def _view_bounds(V, cons, L):
     return min(X, float(L) * 1.25), min(Y, float(L) * 1.25)
 
 
-def grafico(p, res):
-    """Figura Plotly interactiva con línea de tiempo. Devuelve (fig | None, info)."""
+def recorrido_simplex(p, res):
+    """Punto (x1, x2) de la solución básica en cada iteración del simplex.
+
+    Sirve para los dos métodos: Gran M y simplex revisado usan las mismas
+    reglas y visitan las mismas bases. Mientras alguna artificial siga
+    positiva, el punto es una solución del problema ampliado y puede quedar
+    fuera de la región factible; por eso cada punto lleva la marca `factible`.
+
+    Returns:
+        Lista de dicts con k, x1, x2, z (Z del problema original) y factible.
+    """
+    puntos = []
+    for paso in res["steps"]:
+        valores_basicos = paso["rhs"] if "rhs" in paso else paso["xB"]
+        valores = dict(zip(paso["basis"], valores_basicos))
+        x1, x2 = valores.get(0, F(0)), valores.get(1, F(0))
+        factible = not any(valores.get(j, 0) > 0 for j in res["art"])
+        puntos.append({"k": paso["k"], "x1": x1, "x2": x2, "z": p.c[0] * x1 + p.c[1] * x2,
+                       "factible": factible})
+    return puntos
+
+
+def grafico(p, res, recorrido=False):
+    """Figura Plotly interactiva con línea de tiempo. Devuelve (fig | None, info).
+
+    Con `recorrido=True` agrega un último paso a la línea de tiempo con los
+    puntos que visita el simplex, numerados por iteración.
+    """
     if p.n != 2:
         return None, {"mensaje": f"El método gráfico no aplica: el problema tiene {p.n} variables (solo se grafica con 2)."}
 
     cons = [(p.A[i][0], p.A[i][1], p.sense[i], p.b[i]) for i in range(p.m)]
     V = _vertices(cons)
-    info = {"vertices": [], "vacia": not V, "no_acotada": False, "mensaje": None}
+    info = {"vertices": [], "vacia": not V, "no_acotada": False, "mensaje": None, "recorrido": []}
+    if recorrido:
+        info["recorrido"] = recorrido_simplex(p, res)
 
     coords = [abs(v) for pt in V for v in pt]
+    coords += [abs(q[eje]) for q in info["recorrido"] for eje in ("x1", "x2")]
     for a1, a2, s, b in cons:
         for a in (a1, a2):
             if a != 0 and b / a > 0:
@@ -243,6 +273,27 @@ def grafico(p, res):
     elif res.get("status") == "unbounded":
         info["mensaje"] = "Problema no acotado: Z crece sin límite dentro de la región no acotada."
 
+    # ---- Recorrido del simplex (una flecha por iteración)
+    path_idx = []
+    if info["recorrido"]:
+        puntos = info["recorrido"]
+        fig.add_trace(go.Scatter(
+            x=[float(q["x1"]) for q in puntos], y=[float(q["x2"]) for q in puntos],
+            mode="lines+markers+text", name="Recorrido del simplex",
+            line=dict(color=RECORRIDO, width=3),
+            marker=dict(size=[13] + [16] * (len(puntos) - 1), color=RECORRIDO,
+                        symbol=["circle" if q["factible"] else "circle-open" for q in puntos[:1]]
+                        + ["arrow" if q["factible"] else "arrow-open" for q in puntos[1:]],
+                        angleref="previous", line=dict(color=RECORRIDO, width=2)),
+            text=[str(q["k"]) for q in puntos], textposition="bottom right",
+            textfont=dict(size=14, color=RECORRIDO),
+            hovertext=[f"Iteración {q['k']}: ({_f(q['x1'])}, {_f(q['x2'])}), Z = {_f(q['z'])}"
+                       + ("" if q["factible"] else "<br>fuera de la región: aún hay artificiales positivas")
+                       for q in puntos],
+            hoverinfo="text", showlegend=True,
+        ))
+        path_idx.append(len(fig.data) - 1)
+
     total = len(fig.data)
 
     def vis(lines=(), regions=(), verts=(), extra=()):
@@ -275,6 +326,13 @@ def grafico(p, res):
     elif V:
         steps.append(("Construcción final", "Construcción gráfica completa",
                       vis(lines=line_idx, regions=final_regions, verts=vert_idx)))
+    if path_idx:
+        finales = [i for i in (iso_idx, opt_idx) if i is not None]
+        steps.append((
+            "Recorrido",
+            "Vértices que visita el simplex, numerados por iteración",
+            vis(lines=line_idx, regions=final_regions, verts=vert_idx, extra=finales + path_idx),
+        ))
 
     slider_steps = [{
         "label": label,
@@ -293,6 +351,10 @@ def grafico(p, res):
         viewx = viewy = fl_L
     else:
         viewx, viewy = _view_bounds(V, cons, L)
+    # Los puntos del recorrido fuera de la región también deben verse.
+    for q in info["recorrido"]:
+        viewx = max(viewx, min(float(q["x1"]) * 1.12, fl_L * 1.25))
+        viewy = max(viewy, min(float(q["x2"]) * 1.12, fl_L * 1.25))
 
     fig.update_layout(
         title=dict(text=f"Método gráfico — {obj_txt}<br><sup>{steps[-1][1]}</sup>",
