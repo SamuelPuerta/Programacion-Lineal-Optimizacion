@@ -1,17 +1,54 @@
-# Programación Lineal - Gran M y Simplex Revisado
+# Programación lineal paso a paso: Gran M y simplex revisado
 
-## Proyecto Final de Optimización
+Proyecto final del curso de Optimización, Departamento de Ingeniería de Sistemas, Universidad de Antioquia.
 
-### Samuel Puerta, Juan Pablo Valencia, Guillermo Mejía.
+**Integrantes:** Samuel Puerta, Juan Pablo Valencia y Guillermo Mejía.
 
-App web con interfaz gráfica. Los dos métodos (Gran M tabular y simplex revisado, ambos con fracciones exactas) son propios; scipy solo se usa en `tests/` para verificar.
+## De qué se trata
 
-## Requisitos e instalación
+La aplicación resuelve problemas de programación lineal y, sobre todo, muestra cómo se llega a la respuesta. El usuario escribe el problema, elige el método y recorre cada iteración: qué variable entra a la base, por qué entra, cuál sale, cuál es el pivote y cómo queda el tablero siguiente.
 
-(Python 3.10+ + Streamlit)
+Los dos métodos, la **Gran M** (con tablero) y el **simplex revisado** (con la matriz B⁻¹), fueron programados por el equipo. Las librerías de optimización como SciPy solo se usan en las pruebas automáticas para comprobar que los resultados son correctos, nunca para producirlos.
+
+Todas las cuentas se hacen con fracciones exactas, así que la aplicación muestra 2/5 y no 0.4000001.
+
+## Qué ofrece
+
+| Lo que pide el enunciado | Cómo lo cumple la aplicación |
+| --- | --- |
+| Recibir y validar el problema | Max o Min, hasta 15 variables y 15 restricciones, con ≤, ≥ o = y lados derechos de cualquier signo. El problema se escribe como texto o se edita en una tabla. Los campos vacíos, los valores no numéricos y las dimensiones inconsistentes se avisan con mensajes claros. |
+| Método propio | Gran M con tablero y simplex revisado, con fracciones exactas y la M tratada como símbolo, no como un número grande. |
+| Solución directa o paso a paso | El usuario elige el modo. El paso a paso muestra la forma estándar y cada iteración con la variable que entra, la prueba de la razón mínima, la variable que sale, el pivote, el tablero (o B⁻¹, π y la matriz E en el revisado) y las operaciones de fila, cada decisión explicada en palabras. |
+| Solución óptima | Valor de cada variable, valor de Z y holgura o exceso de cada restricción, indicando si la restricción está activa. |
+| Método gráfico | Con dos variables: región factible sombreada, restricciones con nombre, vértices con su Z y recta de isoutilidad en el óptimo, con una línea de tiempo que la construye paso a paso. Con más de dos variables avisa que no aplica. |
+| Análisis de sensibilidad | Precios sombra, costos reducidos, rangos de los coeficientes de Z y de los lados derechos, con su interpretación y un simulador de cambios. |
+| Casos sin solución única | Mensajes claros para problemas infactibles, no acotados, con óptimos múltiples o degenerados. |
+| Interfaz gráfica | Aplicación web con tarjetas, pestañas, modo claro y modo oscuro, y colores con buen contraste. |
+
+**Bonificaciones incluidas:** los dos métodos con una pestaña que compara sus iteraciones, fracciones exactas en todo el paso a paso, exportación del paso a paso a PDF y carga y guardado de problemas en JSON.
+
+## Requisitos
+
+- Python 3.10 o superior.
+- Las librerías de `requirements.txt` (Streamlit, Plotly, pandas, fpdf2 y, solo para las pruebas, SciPy y pytest).
+
+## Instalación
+
+Desde la carpeta del proyecto se crea un entorno virtual, que es una copia aislada de Python para que las librerías no se mezclen con las de otros proyectos, y luego se instalan las dependencias.
+
+En Windows (PowerShell):
 
 ```
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+En Linux o macOS:
+
+```
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -21,11 +58,11 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Cómo se usa
+El navegador abre la aplicación en `http://localhost:8501`. Por ahora la aplicación se ejecuta en el computador de cada usuario; si el equipo la publica en Streamlit Community Cloud, el enlace se agregará en esta sección.
 
-1. **Escriba el problema** en el cuadro de texto y pulse *Interpretar y resolver*,
-   o edítelo en la tabla (ahí se agregan o quitan variables y restricciones).
-   Una restricción por línea, o separadas por `;`:
+## Uso rápido
+
+1. Escribir el problema en el cuadro de texto y pulsar **Interpretar y resolver**, o cargar uno de los siete ejemplos del enunciado desde la barra lateral. Por ejemplo:
 
    ```
    max Z = 50x1 + 80x2
@@ -34,79 +71,55 @@ streamlit run app.py
    x2 <= 40
    ```
 
-   Se aceptan `<=`, `>=`, `=`, `≤`, `≥`, fracciones (`2/5`), decimales con punto
-   o coma y las palabras "s.a." o "sujeto a". La no negatividad se asume.
-2. **Revise la interpretación** (el modelo se muestra como en un libro) y elija
-   el **método** (Gran M o simplex revisado) y el **modo** (solución directa o
-   paso a paso).
-3. **Recorra las pestañas:**
-   - *Paso a paso:* forma estándar explicada y un navegador de iteraciones
-     (anterior / siguiente). En cada una se resaltan la columna que entra, la
-     fila que sale y el pivote, con tarjetas que justifican cada decisión y las
-     operaciones de fila. En el revisado se ven B⁻¹, x_B, π, la columna B⁻¹a_e
-     y la matriz E.
-   - *Método gráfico*, *Sensibilidad* (con un simulador de cambios en el lado
-     derecho), *Comparar métodos* y *Exportar* (PDF y JSON).
+   Se aceptan `<=`, `>=`, `=`, `≤`, `≥`, fracciones como `2/5`, decimales con punto o coma y las palabras "s.a." o "sujeto a". La no negatividad se asume siempre.
+2. Revisar la **interpretación** del modelo y elegir el **método** y el **modo**.
+3. Recorrer las pestañas: **Paso a paso**, **Método gráfico**, **Sensibilidad**, **Comparar métodos** y **Exportar**.
+4. Cambiar entre modo claro y oscuro con el botón de la esquina superior derecha.
 
-**Tema claro u oscuro:** se cambia con el botón ☀️ Claro / 🌙 Oscuro de la
-esquina superior y queda guardado en la URL (`?tema=oscuro`). El modo claro
-usa un fondo marfil en lugar de blanco puro para no encandilar; el oscuro
-sigue la recomendación de Material Design (gris #121212 y texto blanco roto,
-no negro ni blanco puros). En ambos los colores cumplen contraste WCAG AA y
-los resaltados llevan además una etiqueta (↓ entra, ← sale) para no depender
-solo del color.
+El paso a paso completo, con capturas de dos problemas resueltos, está en el [manual de usuario](docs/manual_usuario.tex).
 
 ## Pruebas
+
+El proyecto incluye 45 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
 
 ```
 python -m pytest -q tests
 ```
 
-## Estructura
+Las pruebas revisan los siete problemas del enunciado, comparan cientos de problemas aleatorios con SciPy, comprueban que los dos métodos recorran las mismas bases, verifican los precios sombra y los rangos resolviendo de nuevo con datos un poco cambiados, y simulan a un usuario recorriendo la interfaz.
 
-| Archivo               | Función                                                        |
-| --------------------- | -------------------------------------------------------------- |
-| `app.py`              | Página principal: organiza la entrada, el resultado y las pestañas |
-| `interfaz/`           | Estilos, notación (fracciones, LaTeX), componentes y secciones |
-| `entrada_texto.py`    | Lee un problema escrito como texto (y lo vuelve a escribir)    |
-| `modelo.py`           | Problema, validación de entrada, JSON                          |
-| `forma_estandar.py`   | Holguras, excesos, artificiales y conversión Min → Max         |
-| `reglas.py`           | Reglas de entrada/salida y su justificación (ambos métodos)    |
-| `simplex.py`          | Gran M con tablero; devuelve la lista de pasos (sin imprimir)  |
-| `simplex_revisado.py` | Simplex revisado con B⁻¹, π = c_B·B⁻¹ y matriz eta             |
-| `tablero.py`          | Pivoteo y operaciones de fila                                  |
-| `resultado.py`        | Estado final, holguras, óptimos múltiples y degeneración       |
-| `comparacion.py`      | Comparación iteración por iteración de los dos métodos         |
-| `valor_m.py`          | Números de la forma a + bM (M simbólica)                       |
-| `sensibilidad.py`     | Precios sombra, costos reducidos, rangos de c y de LD          |
-| `grafico.py`          | Método gráfico interactivo (Plotly) con línea de tiempo (n = 2) |
-| `reporte.py`          | Texto y PDF del paso a paso                                    |
-| `ejemplos.py`         | Los 7 problemas del enunciado                                  |
+## Estructura del proyecto
 
-## Los dos métodos
+| Archivo o carpeta | Para qué sirve |
+| --- | --- |
+| `app.py` | Página principal: organiza la entrada, el resultado y las pestañas. |
+| `interfaz/` | Estilos y temas, notación (fracciones y LaTeX), componentes y secciones de la página. |
+| `modelo.py` | Representación del problema, validación de la entrada y lectura o escritura en JSON. |
+| `entrada_texto.py` | Lectura del problema escrito como texto. |
+| `forma_estandar.py` | Conversión a forma estándar: holguras, excesos, artificiales y paso de Min a Max. |
+| `reglas.py` | Reglas para elegir la variable que entra y la que sale, con su justificación. Las comparten los dos métodos. |
+| `simplex.py` | Método de la Gran M con tablero. |
+| `simplex_revisado.py` | Simplex revisado con B⁻¹, π = c_B·B⁻¹ y la matriz E. |
+| `tablero.py` | Pivoteo y operaciones de fila. |
+| `resultado.py` | Lectura del resultado final: infactible, no acotado, óptimos múltiples y degeneración. |
+| `valor_m.py` | Números de la forma a + bM, con M como símbolo. |
+| `sensibilidad.py` | Precios sombra, costos reducidos y rangos. |
+| `comparacion.py` | Comparación iteración por iteración de los dos métodos. |
+| `grafico.py` | Método gráfico interactivo con Plotly (solo para dos variables). |
+| `reporte.py` | Reporte del paso a paso en texto y PDF. |
+| `ejemplos.py` | Los siete problemas del enunciado. |
+| `tests/` | Pruebas automáticas. |
+| `docs/` | Manual de usuario y artículo técnico. |
 
-Ambos parten de la misma forma estándar y usan las mismas reglas de `reglas.py`
-(entra el costo reducido más negativo; sale la fila con la razón mínima y, si
-hay empate, la básica de menor índice). Por eso recorren las mismas bases y se
-pueden comparar paso a paso:
+## Documentación
 
-- **Gran M (tablero):** actualiza el tablero completo en cada iteración.
-- **Simplex revisado:** solo guarda B⁻¹ y x_B. Con π = c_B·B⁻¹ calcula los
-  costos reducidos, obtiene la columna B⁻¹a_e de la variable que entra y
-  actualiza B⁻¹ con una matriz elemental E.
+La carpeta `docs/` contiene dos documentos en formato de artículo IEEE, escritos en LaTeX:
 
-## Método gráfico
+- **[Manual de usuario](docs/manual_usuario.tex):** explica cómo usar la aplicación y resuelve dos problemas completos con capturas de pantalla.
+- **[Artículo técnico](docs/articulo_tecnico.tex):** explica cómo está construida la aplicación por dentro, las decisiones de diseño, cómo se verificaron los resultados y una guía para la sustentación que indica dónde está cada concepto en el código y cómo modificarlo.
 
-Con 2 variables, la pestaña **Método gráfico** usa Plotly (interactivo: zoom,
-paneo, tooltips). Un control deslizante de *línea de tiempo* reconstruye el
-resultado paso a paso: se añaden las restricciones una por una, la región
-factible se va recortando, luego se marcan los vértices con su `Z` y, si hay
-óptimo, se traza la recta de isoutilidad y el punto óptimo.
+Las capturas están en `docs/figuras/`. Las instrucciones para compilar los PDF están en [docs/README.md](docs/README.md).
 
-## Dónde modificar
+## Video de demostración
 
-- Regla de entrada/salida de variables: `reglas.py` (afecta a los dos métodos).
-- Textos de justificación: `reglas.decidir`.
-- Pivoteo del tablero: `tablero.pivotear`; actualización de B⁻¹: `simplex_revisado.matriz_eta`.
-
-Bonificaciones incluidas: los dos métodos con comparación, fracciones exactas, exportar PDF, cargar/guardar JSON.
+Enlace pendiente.
