@@ -23,7 +23,7 @@ Todas las cuentas se hacen con fracciones exactas, así que la aplicación muest
 | Método gráfico | Con dos variables: región factible sombreada, restricciones con nombre, vértices con su Z y recta de isoutilidad en el óptimo, con una línea de tiempo que la construye paso a paso y termina mostrando el **recorrido del simplex**: los vértices que visita el método, numerados por iteración. Con más de dos variables avisa que no aplica. |
 | Análisis de sensibilidad | Precios sombra, costos reducidos, rangos de los coeficientes de Z y de los lados derechos, con su interpretación y un simulador de cambios. |
 | Casos sin solución única | Mensajes claros para problemas infactibles, no acotados, con óptimos múltiples o degenerados. |
-| Interfaz gráfica | Aplicación web con tarjetas, pestañas, modo claro y modo oscuro, y colores con buen contraste. Trae **ejemplos con historia**: situaciones reales contadas en palabras que muestran cómo se plantea el modelo y qué significa la respuesta. |
+| Interfaz gráfica | Aplicación web con tarjetas, pestañas, modo claro y modo oscuro, y colores con buen contraste. Trae **ejemplos con historia**: situaciones reales contadas en palabras que el estudiante debe plantear por su cuenta (variables, objetivo y restricciones). La app revisa el planteamiento, acepta formas equivalentes y explica cada error; también se puede ver el planteamiento correcto para compararlo con el propio intento. |
 
 **Bonificaciones incluidas:** los dos métodos con una pestaña que compara sus iteraciones, fracciones exactas en todo el paso a paso, exportación del paso a paso a PDF y carga y guardado de problemas en JSON.
 
@@ -81,7 +81,7 @@ El paso a paso completo, con capturas de dos problemas resueltos, está en el [m
 
 ## Pruebas
 
-El proyecto incluye 63 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
+El proyecto incluye 66 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
 
 ```
 python -m pytest -q tests
@@ -110,6 +110,7 @@ Las pruebas revisan los siete problemas del enunciado, comparan cientos de probl
 | `reporte.py` | Reporte del paso a paso en texto y PDF. |
 | `ejemplos.py` | Los siete problemas del enunciado. |
 | `historias.py` | Ejemplos con historia: el enunciado en palabras, su modelo y la lectura de la solución. |
+| `planteamiento.py` | Revisión del reto de planteamiento: compara el modelo del estudiante con el de la historia. |
 | `tests/` | Pruebas automáticas. |
 | `docs/` | Manual de usuario y artículo técnico. |
 

@@ -329,12 +329,64 @@ def test_historias_se_resuelven_y_se_interpretan(clave):
     assert frases[0].startswith("La mejor decisión") and not any(" de el " in f for f in frases)
 
 
-def test_ui_historia_aparece_y_se_oculta_al_editar():
+# ---------------- reto de planteamiento ----------------
+from planteamiento import revisar as revisar_planteamiento
+
+PANADERIA = list(HISTORIAS.values())[0]
+FRANCES, INTEGRAL = "tandas de pan francés", "tandas de pan integral"
+
+
+def _revisar(maximizar, c, A, s, b, significados):
+    pr, e = construir(maximizar, c, A, s, b); assert not e
+    return revisar_planteamiento(PANADERIA, pr, significados)
+
+
+def test_reto_acepta_planteamientos_equivalentes():
+    assert _revisar(True, [50, 80], [[2, 1], [1, 3], [0, 1]], ["<="] * 3, [100, 90, 40], [FRANCES, INTEGRAL]).correcto
+    # variables en otro orden, restricciones en otro orden y con no negatividad escrita
+    assert _revisar(True, [80, 50], [[3, 1], [1, 0], [1, 2], [0, 1]], ["<=", "<=", "<=", ">="], [90, 40, 100, 0],
+                    [INTEGRAL, FRANCES]).correcto
+    # objetivo en pesos y una restricción multiplicada por -2 con el sentido invertido
+    assert _revisar(True, [50000, 80000], [[-4, -2], [1, 3], [0, 1]], [">=", "<=", "<="], [-200, 90, 40],
+                    [FRANCES, INTEGRAL]).correcto
+
+
+def test_reto_explica_los_errores():
+    r = _revisar(False, [50, 80], [[2, 1], [1, 3], [1, 1]], ["<=", ">=", "<="], [100, 90, 40], [FRANCES, INTEGRAL])
+    errores = [m for nivel, m in r.observaciones if nivel == "error"]
+    assert not r.correcto
+    assert any("sentido del objetivo" in m for m in errores)
+    assert any("horas de horno" in m and "sentido de la desigualdad" in m for m in errores)
+    assert any("40 tandas" in m and "no encuentro" in m for m in errores)
+    assert any("Sobra la restricción R3" in m for m in errores)
+    distractor = _revisar(True, [50, 80], [[2, 1], [1, 3], [0, 1]], ["<="] * 3, [100, 90, 40],
+                          ["kilos de harina usados", INTEGRAL])
+    assert any("no es una variable de decisión" in m for _, m in distractor.observaciones)
+
+
+def _app_con_historia():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(os.path.dirname(__file__), "..", "app.py"), default_timeout=60).run()
-    at.selectbox(key="sel_hist").select(list(HISTORIAS)[1]).run(); at.button(key="btn_hist").click().run()
-    assert not at.exception
+    at.selectbox(key="sel_hist").select(list(HISTORIAS)[0]).run(); at.button(key="btn_hist").click().run()
+    return at
+
+
+def test_ui_reto_oculta_la_solucion_hasta_plantear():
+    at = _app_con_historia()
     textos = " ".join(m.value for m in at.markdown)
-    assert "concentrado para perros" in textos and "La mejor decisión" in textos
-    at.radio(key="opt").set_value("Max").run()                       # el problema cambia
-    assert not at.exception and "concentrado para perros" not in " ".join(m.value for m in at.markdown)
+    assert not at.exception and "Una panadería hornea" in textos and "Z* =" not in textos
+    at.button(key="btn_reto_ver").click().run()                        # el estudiante pide ver el planteamiento
+    textos = " ".join(m.value for m in at.markdown)
+    assert not at.exception and "Z* =" in textos and "La mejor decisión" in textos
+
+
+def test_ui_reto_resuelto_por_el_estudiante():
+    at = _app_con_historia()
+    at.text_area[0].input("max Z = 50x1 + 80x2; 2x1 + x2 <= 100; x1 + 3x2 <= 90; x2 <= 40").run()
+    at.button(key="btn_texto").click().run()
+    version = at.session_state["reto_ver"]
+    at.selectbox(key=f"sig_{version}_0").select(FRANCES).run()
+    at.selectbox(key=f"sig_{version}_1").select(INTEGRAL).run()
+    at.button(key="btn_reto_comprobar").click().run()
+    assert not at.exception and any("Planteamiento correcto" in s.value for s in at.success)
+    assert "Z* =" in " ".join(m.value for m in at.markdown)

@@ -152,6 +152,13 @@ table.tablero tbody tr td.pivote { background: var(--pivote-fondo); color: var(-
 .historia { background: var(--superficie-2); border-left: 5px solid var(--acento); border-radius: 8px;
   padding: .8rem 1rem; font-size: 1rem; line-height: 1.6; color: var(--texto); margin-bottom: .7rem; }
 
+/* Revisión del reto de planteamiento */
+ul.revision { list-style: none; padding-left: .2rem; margin: .4rem 0; }
+ul.revision li { padding: .3rem .6rem; border-radius: 6px; margin-bottom: .3rem; color: var(--texto); }
+ul.revision li.rev-ok { background: var(--exito-fondo); }
+ul.revision li.rev-mal { background: var(--alerta-fondo); }
+ul.revision li.rev-nota { background: var(--entra-fondo); }
+
 /* Tarjetas de decisión del paso a paso */
 .decision { border-left: 5px solid var(--texto-suave); background: var(--superficie-2); border-radius: 8px;
   padding: .65rem .85rem; margin-bottom: .6rem; color: var(--texto); }

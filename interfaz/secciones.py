@@ -10,6 +10,7 @@ from typing import Any, Optional
 import streamlit as st
 
 from comparacion import comparar
+from entrada_texto import a_texto
 from formato import expresion_lineal
 from grafico import grafico
 from historias import Historia
@@ -17,7 +18,8 @@ from historias import interpretar as interpretar_historia
 from interfaz.componentes import html, pod, tabla_simple, tarjeta, titulo_pod
 from interfaz.estilos import estilo_grafico
 from interfaz.notacion import html_fraccion, html_valor, latex_expresion, nombre_unicode, subindice
-from modelo import SIMB, Problema, construir
+from modelo import SIMB, Problema, construir, desde_dict
+from planteamiento import ERROR, OK, Revision, opciones_de_variables
 from reporte import pdf_bytes, texto
 from simplex import resolver
 
@@ -268,23 +270,74 @@ def exportar(p: Problema, res: dict[str, Any], sens: Optional[dict[str, Any]]) -
 
 # ---------------------------------------------------------------- ejemplos con historia
 
-def historia_planteamiento(historia: Historia, p: Problema) -> None:
-    """La situación en palabras y, en un desplegable, cómo se traduce cada parte al modelo."""
+def historia_narracion(historia: Historia) -> None:
     html(f'<div class="historia">{escape(historia.situacion)}</div>')
-    with st.expander("🧩 Intente plantear el modelo usted mismo y luego ábralo para comparar"):
-        nombres = [f"x{j + 1}" for j in range(p.n)]
-        decisiones = "".join(f"<li><b>{nombre_unicode(n)}</b> = {escape(v.significado)}</li>"
-                             for n, v in zip(nombres, historia.variables))
-        html(f"<p><b>1. ¿Qué se decide?</b> Las variables de decisión:</p><ul>{decisiones}</ul>"
-             f"<p><b>2. ¿Qué se busca?</b> {escape(historia.objetivo).capitalize()}:</p>")
-        operador = r"\max" if p.maximize else r"\min"
-        st.latex(f"{operador}\\; Z = {latex_expresion(p.c, nombres)}")
-        filas = [[escape(r.enunciado), f"{expresion_lineal(fila, [nombre_unicode(n) for n in nombres])} "
-                                       f"{SIMB[s]} {html_fraccion(b)}"]
-                 for r, fila, s, b in zip(historia.restricciones, p.A, p.sense, p.b)]
-        html("<p><b>3. ¿Qué lo limita?</b> Cada condición del enunciado se vuelve una restricción:</p>"
-             + tabla_simple(["En palabras", "En el modelo"], filas)
-             + '<p class="leyenda">Además, ninguna cantidad puede ser negativa: todas las variables son ≥ 0.</p>')
+
+
+def reto_instrucciones(historia: Historia, n: int, version: int) -> None:
+    """Paso 1 del reto (qué representa cada variable) e indicación del paso 2."""
+    html("<p><b>Reto:</b> plantee usted el modelo a partir del enunciado. La solución se mostrará cuando el "
+         "planteamiento sea correcto, o si decide ver la respuesta.</p>"
+         "<p><b>Paso 1 · ¿Qué se decide?</b> Diga qué representa cada variable. Si necesita más o menos "
+         "variables, cambie <i>Variables (n)</i> en la tabla de abajo.</p>")
+    opciones = opciones_de_variables(historia)
+    columnas = st.columns(min(n, 3))
+    for j in range(n):
+        columnas[j % len(columnas)].selectbox(f"x{subindice(j + 1)} representa…", opciones, index=None,
+                                              placeholder="Elija qué representa", key=f"sig_{version}_{j}")
+    html("<p><b>Paso 2 · ¿Qué se busca y qué lo limita?</b> En el recuadro <i>Problema</i> de abajo, escriba "
+         "si se maximiza o se minimiza, la función objetivo y una restricción por cada condición del enunciado. "
+         "Luego pulse <i>Interpretar y resolver</i> y, por último, <i>Comprobar mi planteamiento</i>.</p>")
+
+
+def reto_revision(revision: Optional[Revision]) -> None:
+    """Resultado de comprobar el planteamiento: qué está bien y qué hay que revisar, con pistas."""
+    if revision is None:
+        return
+    malas = sum(nivel == ERROR for nivel, _ in revision.observaciones)
+    st.warning(f"Su planteamiento tiene {malas} {'punto' if malas == 1 else 'puntos'} por revisar. "
+               "Lea las pistas, corrija y vuelva a comprobar.", icon="🧐")
+    items = []
+    for nivel, mensaje in revision.observaciones:
+        clase, simbolo = _ESTILO_REVISION.get(nivel, ("rev-nota", "ℹ"))
+        items.append(f'<li class="{clase}">{simbolo} {escape(mensaje)}</li>')
+    html(f'<ul class="revision">{"".join(items)}</ul>')
+
+
+_ESTILO_REVISION = {OK: ("rev-ok", "✔"), ERROR: ("rev-mal", "✘")}
+
+
+def reto_cierre(historia: Historia, resuelto: bool, intento: Optional[str]) -> None:
+    """Después del reto: felicitación o comparación con el intento, y el planteamiento explicado."""
+    if resuelto:
+        st.success("¡Planteamiento correcto! El modelo quedó cargado y abajo está la solución.", icon="🎉")
+    else:
+        st.info("Este es el planteamiento de la historia. Compárelo con su intento para ver qué cambió.", icon="💡")
+        if intento:
+            suyo, correcto = st.columns(2)
+            suyo.markdown("**Su intento**")
+            suyo.code(intento, language=None)
+            correcto.markdown("**Planteamiento correcto**")
+            correcto.code(a_texto(historia.problema), language=None)
+    with st.expander("🧩 Cómo se pasa del enunciado al modelo", expanded=not resuelto):
+        _explicacion_planteamiento(historia)
+
+
+def _explicacion_planteamiento(historia: Historia) -> None:
+    p, _ = desde_dict(historia.problema)
+    nombres = [f"x{j + 1}" for j in range(p.n)]
+    decisiones = "".join(f"<li><b>{nombre_unicode(n)}</b> = {escape(v.significado)}</li>"
+                         for n, v in zip(nombres, historia.variables))
+    html(f"<p><b>1. ¿Qué se decide?</b> Las variables de decisión:</p><ul>{decisiones}</ul>"
+         f"<p><b>2. ¿Qué se busca?</b> {escape(historia.objetivo).capitalize()}:</p>")
+    operador = r"\max" if p.maximize else r"\min"
+    st.latex(f"{operador}\\; Z = {latex_expresion(p.c, nombres)}")
+    filas = [[escape(r.enunciado), f"{expresion_lineal(fila, [nombre_unicode(n) for n in nombres])} "
+                                   f"{SIMB[s]} {html_fraccion(b)}"]
+             for r, fila, s, b in zip(historia.restricciones, p.A, p.sense, p.b)]
+    html("<p><b>3. ¿Qué lo limita?</b> Cada condición del enunciado se vuelve una restricción:</p>"
+         + tabla_simple(["En palabras", "En el modelo"], filas)
+         + '<p class="leyenda">Además, ninguna cantidad puede ser negativa: todas las variables son ≥ 0.</p>')
 
 
 def historia_lectura(historia: Historia, res: dict[str, Any], sens: Optional[dict[str, Any]]) -> None:

@@ -13,6 +13,7 @@ from interfaz import paso_a_paso, secciones
 from interfaz.componentes import html, pod, titulo_pod
 from interfaz.estilos import CLARO, OSCURO, aplicar_estilos
 from modelo import SIMB, construir, desde_dict
+from planteamiento import revisar as revisar_planteamiento
 from sensibilidad import sensibilidad
 from simplex import resolver
 from simplex_revisado import resolver_revisado
@@ -23,20 +24,29 @@ ss = st.session_state
 GRAN_M, REVISADO = "Gran M (tablero)", "Simplex revisado"
 DIRECTA, PASO_A_PASO = "Solución directa", "Paso a paso"
 
+# Estados del reto de planteamiento de una historia.
+RETO_PENDIENTE, RETO_RESUELTO, RETO_REVELADO = "pendiente", "resuelto", "revelado"
+MODELO_VACIO = {"max": True, "c": ["", ""], "A": [["", ""], ["", ""]], "sense": ["<=", "<="], "b": ["", ""]}
+
 
 def nombres_x(n: int) -> list[str]:
     return [f"x{j + 1}" for j in range(n)]
 
 
-def cargar(datos: dict) -> None:
-    """Pone un problema en los editores; cambiar `ver` obliga a redibujarlos."""
+def cargar(datos: dict, conservar_historia: bool = False) -> None:
+    """Pone un problema en los editores; cambiar `ver` obliga a redibujarlos.
+
+    Cargar otro problema termina la historia en curso, salvo que se pida
+    conservarla (cuando el estudiante escribe su intento durante el reto).
+    """
     n, m = len(datos["c"]), len(datos["b"])
     ss.n, ss.m, ss.opt = n, m, "Max" if datos["max"] else "Min"
     ss.obj = pd.DataFrame([[str(v) for v in datos["c"]]], columns=nombres_x(n))
     ss.cons = pd.DataFrame([[*map(str, datos["A"][i]), SIMB[datos["sense"][i]], str(datos["b"][i])] for i in range(m)],
                            columns=nombres_x(n) + ["Sentido", "LD"])
     ss.ver = ss.get("ver", 0) + 1
-    ss.historia = None
+    if not conservar_historia:
+        ss.historia, ss.reto = None, None
 
 
 def al_elegir_ejemplo() -> None:
@@ -44,14 +54,31 @@ def al_elegir_ejemplo() -> None:
 
 
 def al_elegir_historia() -> None:
-    cargar(HISTORIAS[ss.sel_hist].problema)
-    ss.historia = ss.sel_hist
+    """Empieza el reto: se muestra la historia y el modelo queda vacío para que el estudiante lo plantee."""
+    cargar(MODELO_VACIO)
+    ss.historia, ss.reto = ss.sel_hist, RETO_PENDIENTE
+    ss.reto_ver = ss.get("reto_ver", 0) + 1
+    ss.reto_revision, ss.reto_intento, ss.err_texto, ss.ultimo_texto = None, None, None, ""
+
+
+def al_comprobar_reto() -> None:
+    ss.reto_comprobar = True
+
+
+def al_ver_planteamiento() -> None:
+    """Rellena el modelo de la historia y guarda el intento del estudiante para compararlo."""
+    clave = ss.historia
+    intento = ss.get("ultimo_texto", "")
+    cargar(HISTORIAS[clave].problema)
+    ss.historia, ss.reto, ss.reto_intento = clave, RETO_REVELADO, intento
 
 
 def historia_vigente(problema) -> Historia | None:
-    """La historia cargada, solo si el problema no se ha modificado desde que se cargó."""
+    """La historia ya planteada, solo si el problema no se ha modificado desde entonces."""
     historia = HISTORIAS.get(ss.get("historia"))
-    if historia is None or desde_dict(historia.problema)[0].to_dict() != problema.to_dict():
+    if historia is None or ss.get("reto") == RETO_PENDIENTE:
+        return None
+    if desde_dict(historia.problema)[0].to_dict() != problema.to_dict():
         return None
     return historia
 
@@ -77,7 +104,7 @@ def al_interpretar_texto(clave: str) -> None:
         problema, errores = None, [str(error)]
     ss.err_texto = errores or None
     if not errores:
-        cargar(problema.to_dict())
+        cargar(problema.to_dict(), conservar_historia=ss.get("reto") == RETO_PENDIENTE)
 
 
 def al_cambiar_tema() -> None:
@@ -87,6 +114,9 @@ def al_cambiar_tema() -> None:
 
 if "n" not in ss:
     cargar(EJEMPLOS[next(iter(EJEMPLOS))])
+if ss.pop("reto_cargar_modelo", False):
+    # Reto resuelto: se deja el modelo con la numeración de la historia para poder interpretar la solución.
+    cargar(HISTORIAS[ss.historia].problema, conservar_historia=True)
 if "tema" not in ss:
     ss.tema = OSCURO if st.query_params.get("tema") == OSCURO else CLARO
 
@@ -126,6 +156,26 @@ with st.sidebar:
             "**Costo reducido (zⱼ − cⱼ):** cuánto empeora Z por unidad de una variable no básica.  \n"
             "**Precio sombra:** cuánto cambia Z si el lado derecho aumenta en 1.")
 
+# ---------------------------------------------------------------- reto de planteamiento (historias)
+
+historia_cargada = HISTORIAS.get(ss.get("historia"))
+zona_revision = None
+if historia_cargada:
+    with pod("historia"):
+        pendiente = ss.reto == RETO_PENDIENTE
+        titulo_pod(f"📖 {historia_cargada.titulo}", "Reto de planteamiento" if pendiente else "Del enunciado al modelo")
+        secciones.historia_narracion(historia_cargada)
+        if pendiente:
+            secciones.reto_instrucciones(historia_cargada, ss.n, ss.reto_ver)
+            comprobar, ver = st.columns(2)
+            comprobar.button("✅ Comprobar mi planteamiento", type="primary", key="btn_reto_comprobar",
+                             on_click=al_comprobar_reto, width="stretch")
+            ver.button("💡 Ver el planteamiento y rellenarlo", key="btn_reto_ver",
+                       on_click=al_ver_planteamiento, width="stretch")
+            zona_revision = st.container()
+        else:
+            secciones.reto_cierre(historia_cargada, ss.reto == RETO_RESUELTO, ss.get("reto_intento"))
+
 # ---------------------------------------------------------------- entrada del problema
 
 with pod("entrada"):
@@ -163,12 +213,29 @@ with pod("entrada"):
         ss.ultimo_texto = texto_actual
         clave_texto = "txt_" + hashlib.md5(f"{texto_actual}{ss.get('ver', 0)}".encode()).hexdigest()[:10]
         st.text_area("Problema en texto", value=texto_actual, key=clave_texto, height=130,
+                     placeholder="Escriba aquí el modelo, por ejemplo:\nmax Z = 3x1 + 2x2\nx1 + x2 <= 4\nx1 + 3x2 <= 6",
                      help="Una restricción por línea (o separadas por ;). Ejemplo: max Z = 3x1 + 5x2, "
                           "x1 <= 4, 2x2 <= 12, 3x1 + 2x2 <= 18")
         st.button("Interpretar y resolver", type="primary", icon="⚡", key="btn_texto",
                   on_click=al_interpretar_texto, args=(clave_texto,))
         for error in ss.get("err_texto") or []:
             st.error(error)
+
+if zona_revision is not None:
+    # Mientras el reto está pendiente no se muestra la solución: primero el estudiante plantea el modelo.
+    if ss.pop("reto_comprobar", False):
+        significados = [ss.get(f"sig_{ss.reto_ver}_{j}") for j in range(ss.n)]
+        revision = revisar_planteamiento(historia_cargada, pr, significados, errores)
+        if revision.correcto:
+            # La tabla ya se dibujó en esta ejecución; el modelo se recarga al inicio de la siguiente.
+            ss.reto, ss.reto_cargar_modelo = RETO_RESUELTO, True
+            st.rerun()
+        ss.reto_revision = revision
+    with zona_revision:
+        secciones.reto_revision(ss.get("reto_revision"))
+    st.info("Cuando el planteamiento sea correcto (o elija verlo), aquí aparecerán la solución, el paso a paso, "
+            "el método gráfico y la sensibilidad.", icon="🔒")
+    st.stop()
 
 if errores:
     for error in errores:
@@ -178,10 +245,6 @@ if errores:
 # ---------------------------------------------------------------- resolución
 
 historia = historia_vigente(pr)
-if historia:
-    with pod("historia"):
-        titulo_pod(f"📖 {historia.titulo}", "Del enunciado al modelo")
-        secciones.historia_planteamiento(historia, pr)
 
 with pod("interpretacion"):
     titulo_pod("Interpretación de la entrada", f"{pr.n} variables · {pr.m} restricciones")

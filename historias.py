@@ -39,6 +39,8 @@ class Historia:
         objetivo: Qué se maximiza o minimiza, en palabras.
         unidad_objetivo: Unidad de Z (por ejemplo, "miles de pesos").
         restricciones: Cada restricción en palabras, en el mismo orden del modelo.
+        distractores: Opciones que parecen variables pero no lo son, con la
+            razón; se mezclan con las verdaderas en el reto de planteamiento.
         problema: El modelo, en el formato de `Problema.to_dict`.
     """
 
@@ -48,6 +50,7 @@ class Historia:
     objetivo: str
     unidad_objetivo: str
     restricciones: tuple[Restriccion, ...]
+    distractores: tuple[tuple[str, str], ...]
     problema: dict[str, Any]
 
 
@@ -73,6 +76,11 @@ HISTORIAS = {
             Restriccion("Las horas de horno no pueden pasar de 90.", "el horno", "horas"),
             Restriccion("No se venden más de 40 tandas de pan integral.", "la demanda de pan integral", "tandas"),
         ),
+        distractores=(
+            ("kilos de harina usados", "La harina es un recurso que limita la decisión: va en una restricción, no es algo que se decida."),
+            ("horas de horno usadas", "El horno es un recurso que limita la decisión: va en una restricción, no es algo que se decida."),
+            ("ganancia de la semana", "La ganancia es lo que se quiere optimizar (la función objetivo Z), no una variable de decisión."),
+        ),
         problema=_modelo(True, [50, 80], [[2, 1], [1, 3], [0, 1]], ["<=", "<=", "<="], [100, 90, 40]),
     ),
     "🐶 El alimento para mascotas": Historia(
@@ -90,6 +98,11 @@ HISTORIAS = {
             Restriccion("La proteína debe ser de al menos 9 unidades.", "la proteína", "unidades"),
             Restriccion("La energía debe ser de al menos 16 unidades.", "la energía", "unidades"),
             Restriccion("En el bulto caben máximo 5 kg de maíz.", "el espacio para maíz", "kg"),
+        ),
+        distractores=(
+            ("unidades de proteína del bulto", "La proteína es un requisito que se debe cumplir: va en una restricción, no es algo que se decida."),
+            ("unidades de energía del bulto", "La energía es un requisito que se debe cumplir: va en una restricción, no es algo que se decida."),
+            ("costo de cada bulto", "El costo es lo que se quiere optimizar (la función objetivo Z), no una variable de decisión."),
         ),
         problema=_modelo(False, [2, 3], [[1, 3], [4, 2], [1, 0]], [">=", ">=", "<="], [9, 16, 5]),
     ),
@@ -109,6 +122,11 @@ HISTORIAS = {
             Restriccion("El fósforo debe ser de al menos 6 unidades.", "el fósforo", "unidades"),
             Restriccion("La ocupación del tanque no puede pasar de 4.", "el tanque", "unidades"),
         ),
+        distractores=(
+            ("unidades de nitrógeno de la mezcla", "El nitrógeno es un requisito que se debe cumplir: va en una restricción, no es algo que se decida."),
+            ("unidades de fósforo de la mezcla", "El fósforo es un requisito que se debe cumplir: va en una restricción, no es algo que se decida."),
+            ("costo de la mezcla", "El costo es lo que se quiere optimizar (la función objetivo Z), no una variable de decisión."),
+        ),
         problema=_modelo(False, [4, 1], [[3, 1], [4, 3], [1, 2]], ["=", ">=", "<="], [3, 6, 4]),
     ),
     "🪑 El taller de muebles": Historia(
@@ -127,6 +145,11 @@ HISTORIAS = {
             Restriccion("Los minutos de corte no pueden pasar de 430.", "el corte", "minutos"),
             Restriccion("Los minutos de ensamble no pueden pasar de 460.", "el ensamble", "minutos"),
             Restriccion("Los minutos de pintura no pueden pasar de 420.", "la pintura", "minutos"),
+        ),
+        distractores=(
+            ("minutos de corte usados", "El corte es un recurso que limita la decisión: va en una restricción, no es algo que se decida."),
+            ("minutos de ensamble usados", "El ensamble es un recurso que limita la decisión: va en una restricción, no es algo que se decida."),
+            ("ganancia diaria", "La ganancia es lo que se quiere optimizar (la función objetivo Z), no una variable de decisión."),
         ),
         problema=_modelo(True, [3, 2, 5], [[1, 2, 1], [3, 0, 2], [1, 4, 0]], ["<=", "<=", "<="], [430, 460, 420]),
     ),
@@ -148,7 +171,7 @@ def _unidad(valor: Fraction, unidad: str) -> str:
 
 
 def _de(recurso: str) -> str:
-    """'de' + recurso con la contracción del español: 'de el horno' → 'del horno'."""
+    """"de" + recurso con la contracción del español: "de el horno" → "del horno"."""
     return "del " + recurso[3:] if recurso.startswith("el ") else "de " + recurso
 
 
@@ -165,8 +188,8 @@ def interpretar(historia: Historia, res: dict[str, Any], sens: dict[str, Any] | 
     maximiza = historia.problema["max"]
     frases = ["La mejor decisión es: " + "; ".join(
         f"{_cantidad(x)} {v.significado}" for x, v in zip(res["x"], historia.variables)) + "."]
-    frases.append(f"Con eso se logra {'la mayor ganancia' if maximiza else 'el menor costo'}: "
-                  f"{_cantidad(res['Z'])} {historia.unidad_objetivo}.")
+    frases.append(f"Con eso se logra {"la mayor ganancia" if maximiza else "el menor costo"}: "
+                  f"{_cantidad(res["Z"])} {historia.unidad_objetivo}.")
     for (tipo, sobra), r in zip(res["holguras"], historia.restricciones):
         if sobra == 0:
             frases.append(f"Con {r.recurso} se llega justo al límite: esa restricción es la que frena la decisión.")
@@ -184,13 +207,13 @@ def interpretar(historia: Historia, res: dict[str, Any], sens: dict[str, Any] | 
         if valor == 0 and not basica and costo != 0:
             objetivo = Fraction(c) + abs(costo) if maximiza else Fraction(c) - abs(costo)
             frases.append(f"No conviene incluir {v.nombre}: su {aporte} por unidad ({c}) tendría que "
-                          f"{'subir' if maximiza else 'bajar'} al menos {_cantidad(abs(costo))}, hasta "
+                          f"{"subir" if maximiza else "bajar"} al menos {_cantidad(abs(costo))}, hasta "
                           f"{_cantidad(objetivo)}, para que valiera la pena (es su costo reducido).")
     mayor = max(range(len(sens["sombra"])), key=lambda i: abs(sens["sombra"][i]))
     precio = sens["sombra"][mayor]
     if precio != 0:
         cambio = "aumentaría" if precio > 0 else "bajaría"
         frases.append(f"La restricción que más pesa es la {_de(historia.restricciones[mayor].recurso)}: si su límite "
-                      f"subiera una unidad, {'la ganancia' if maximiza else 'el costo'} {cambio} "
+                      f"subiera una unidad, {"la ganancia" if maximiza else "el costo"} {cambio} "
                       f"{_cantidad(abs(precio))} {historia.unidad_objetivo} (es su precio sombra).")
     return frases
