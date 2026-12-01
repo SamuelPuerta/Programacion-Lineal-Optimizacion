@@ -23,7 +23,6 @@ Thumbs.db
 
 # Archivos generados por la app
 *.pdf
-!docs/*.pdf
 !manual/*.pdf
 problema.json
 

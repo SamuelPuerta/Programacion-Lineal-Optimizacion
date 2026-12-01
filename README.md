@@ -133,9 +133,23 @@ Las pruebas revisan los siete problemas del enunciado, comparan cientos de probl
 
 ## Documentación
 
-- **[Manual de usuario](manual/manual_usuario.pdf):** documento de 5 páginas en formato de artículo IEEE que
-  explica cómo usar la aplicación, resuelve dos problemas completos con capturas de pantalla, presenta las
-  herramientas para practicar y reúne los mensajes de los casos especiales y los problemas frecuentes.
+El [manual de usuario](manual/manual_usuario.pdf) explica, con capturas de pantalla, cómo usar la aplicación de
+principio a fin. Al leerlo, el usuario encuentra:
+
+1. **Introducción:** para qué sirve la aplicación y qué problemas puede resolver.
+2. **Cómo abrir la aplicación:** instalación y puesta en marcha en pocos comandos.
+3. **Recorrido por la interfaz:** la barra lateral, cómo escribir o editar el problema, la interpretación del
+   modelo, la elección del método y del modo, el resultado y las pestañas.
+4. **Ejemplo 1, maximización con dos variables:** cómo ingresarlo, leer el resultado, recorrer el paso a paso con
+   sus resaltados y tarjetas, y ver el método gráfico con el recorrido del simplex.
+5. **Ejemplo 2, minimización con simplex revisado:** un problema con igualdad, restricción de mayor o igual y lado
+   derecho negativo; la forma estándar, las iteraciones con B⁻¹, la sensibilidad y la comparación de métodos.
+6. **Practicar:** el modo Pon a prueba y el reto de planteamiento con ejemplos con historia.
+7. **Casos especiales y mensajes de error:** qué muestra la aplicación cuando el problema es infactible, no
+   acotado, tiene óptimos múltiples o es degenerado, y cuando está mal escrito.
+8. **Guardar y exportar:** el paso a paso en PDF y el problema en JSON.
+9. **Problemas frecuentes:** qué hacer si algo falla al abrir o al usar la aplicación.
+10. **Recomendaciones finales:** cómo sacarle el mayor provecho para aprender el método.
 
 ## Video de demostración
 
