@@ -1,11 +1,11 @@
-# Tema base (modo claro). Fondo marfil en lugar de blanco puro para reducir
-# el deslumbramiento; el modo oscuro se aplica desde interfaz/estilos.py.
+# Tema base (modo claro): fondo papel cálido y texto tinta. El modo oscuro
+# y los colores del tablero se definen como variables en interfaz/estilos.py.
 [theme]
 base = "light"
 primaryColor = "#C2410C"
-backgroundColor = "#F3F1EC"
-secondaryBackgroundColor = "#E9E6DF"
-textColor = "#1F1D1A"
+backgroundColor = "#FAF9F6"
+secondaryBackgroundColor = "#F4F3EF"
+textColor = "#0F172A"
 font = "sans serif"
 
 [browser]

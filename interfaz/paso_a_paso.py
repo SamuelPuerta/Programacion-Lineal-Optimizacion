@@ -288,7 +288,7 @@ def _decisiones(res: dict[str, Any], paso: dict[str, Any], columna, lados_derech
                       f"{html_fraccion(lados_derechos[i])} ÷ {html_fraccion(columna[i])} = <b>{html_fraccion(razon)}</b>")
             filas.append([basica, cuenta])
         tarjeta("sale", "Prueba de la razón mínima",
-                tabla_simple(["Básica", "LD ÷ coeficiente"], filas, resaltar_fila=sale), numero=2)
+                tabla_simple(["Básica", "LD ÷ coeficiente"], filas, resaltar_fila=sale, numerica=True), numero=2)
     with tres:
         if sale is None:
             tarjeta("alerta", "Sin razón mínima: no acotado", f"<p>{paso['motivo_salida']}</p>", numero=3)
@@ -347,7 +347,7 @@ def _revisado_costos(forma: FormaEstandar, res: dict[str, Any], paso: dict[str, 
     fila_entra = no_basicas.index(entra) if entra is not None else None
     tarjeta("entra", "Costos reducidos de las no básicas: z<sub>j</sub> − c<sub>j</sub> = π·a<sub>j</sub> − c<sub>j</sub>",
             tabla_simple(["Variable", "c<sub>j</sub>", "π·a<sub>j</sub>", "z<sub>j</sub> − c<sub>j</sub>"], filas,
-                         resaltar_fila=fila_entra, clase_resaltado="fila-entra")
+                         resaltar_fila=fila_entra, clase_resaltado="fila-entra", numerica=True)
             + (f"<p>{paso['motivo_entrada']}</p>" if revelar else ""), numero=1)
 
 
@@ -372,7 +372,7 @@ def _paso_revisado(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
                       f"{html_fraccion(paso['xB'][i])} ÷ {html_fraccion(paso['columna'][i])} = <b>{html_fraccion(razon)}</b>")
             filas.append([chip_variable(nombres[base[i]], tipos[base[i]]), cuenta])
         tarjeta("sale", "Prueba de la razón mínima con x<sub>B</sub> ÷ y",
-                tabla_simple(["Básica", "x<sub>B</sub> ÷ y"], filas, resaltar_fila=sale), numero=2)
+                tabla_simple(["Básica", "x<sub>B</sub> ÷ y"], filas, resaltar_fila=sale, numerica=True), numero=2)
     with tres:
         if sale is None:
             tarjeta("alerta", "Sin razón mínima: no acotado", f"<p>{paso['motivo_salida']}</p>", numero=3)

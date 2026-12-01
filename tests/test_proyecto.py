@@ -236,7 +236,7 @@ def test_ui_tema_oscuro_desde_la_url():
     at.query_params["tema"] = "oscuro"
     at.run()
     assert not at.exception and at.session_state["tema"] == "oscuro"
-    assert any("#121212" in m.value for m in at.markdown)
+    assert any("#0B1120" in m.value for m in at.markdown)
     at.radio(key="modo_sol").set_value("Paso a paso").run(); assert not at.exception
 
 

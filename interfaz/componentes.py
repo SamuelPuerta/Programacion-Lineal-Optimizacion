@@ -89,24 +89,29 @@ def tablero_html(res: dict[str, Any], paso: dict[str, Any]) -> str:
                      for j, d in enumerate(paso["d"]))
     filas.append(f'<tr class="fila-z"><td>z<sub>j</sub> − c<sub>j</sub></td>{costos}'
                  f'<td>{html_valor(paso["z"])}</td><td></td><td></td></tr>')
-    return (f'<div class="tabla-wrap"><table class="tablero"><thead>{encabezado_marcas}{encabezado}</thead>'
-            f'<tbody>{"".join(filas)}</tbody></table></div>')
+    return (f'<div class="tabla-wrap"><table class="tablero tablero-simplex"><thead>{encabezado_marcas}{encabezado}'
+            f'</thead><tbody>{"".join(filas)}</tbody></table></div>')
 
 
 def tabla_simple(encabezado: Sequence[str], filas: Sequence[Sequence[str]],
-                 resaltar_fila: int | None = None, clase_resaltado: str = "fila-sale") -> str:
+                 resaltar_fila: int | None = None, clase_resaltado: str = "fila-sale",
+                 numerica: bool = False) -> str:
     """Tabla HTML con el estilo del tablero; las celdas ya vienen como HTML.
 
     Args:
         resaltar_fila: Índice de la fila a destacar (None para ninguna).
         clase_resaltado: "fila-sale" (amarillo) o "fila-entra" (azul).
+        numerica: True para usar cifras monoespaciadas y tabulares desde la
+            segunda columna, como en el tablero simplex.
     """
     cabeza = "".join(f"<th>{c}</th>" for c in encabezado)
     cuerpo = "".join(
         f'<tr class="{clase_resaltado if i == resaltar_fila else ""}">'
         + "".join(f"<td>{c}</td>" for c in fila) + "</tr>"
         for i, fila in enumerate(filas))
-    return f'<div class="tabla-wrap"><table class="tablero"><thead><tr>{cabeza}</tr></thead><tbody>{cuerpo}</tbody></table></div>'
+    clases = "tablero tablero-simplex" if numerica else "tablero"
+    return (f'<div class="tabla-wrap"><table class="{clases}"><thead><tr>{cabeza}</tr></thead>'
+            f'<tbody>{cuerpo}</tbody></table></div>')
 
 
 def lista_operaciones(operaciones: Sequence[str]) -> str:
