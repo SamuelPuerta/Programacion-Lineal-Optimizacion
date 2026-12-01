@@ -1,0 +1,227 @@
+"""Secciones de resultados: solución, gráfico, sensibilidad, comparación y exportación."""
+from __future__ import annotations
+
+import hashlib
+import json
+from fractions import Fraction
+from typing import Any, Optional
+
+import streamlit as st
+
+from comparacion import comparar
+from grafico import grafico
+from interfaz.componentes import html, pod, tabla_simple, tarjeta, titulo_pod
+from interfaz.notacion import html_fraccion, html_valor, nombre_unicode, subindice
+from modelo import SIMB, Problema, construir
+from reporte import pdf_bytes, texto
+from simplex import resolver
+
+
+# ---------------------------------------------------------------- resultado
+
+def estado(res: dict[str, Any]) -> None:
+    """Mensaje principal según cómo terminó el método (con su explicación)."""
+    if res["status"] == "infeasible":
+        st.error("**El problema no tiene solución factible.** Al terminar, una variable artificial sigue "
+                 "en la base con valor positivo: no existe ningún punto que cumpla todas las restricciones "
+                 "a la vez.", icon="⛔")
+    elif res["status"] == "unbounded":
+        st.warning("**Solución no acotada:** Z puede mejorar indefinidamente. La variable que debía entrar "
+                   "no tiene ninguna restricción que la limite (su columna no tiene valores positivos).", icon="♾️")
+    elif res["status"] == "error":
+        st.error("No se pudo resolver el problema: se superó el número máximo de iteraciones.")
+    else:
+        st.success(f"Solución óptima encontrada en {len(res['steps']) - 1} iteraciones.", icon="✅")
+
+
+def avisos_especiales(res: dict[str, Any]) -> None:
+    if res["status"] != "optimal":
+        return
+    if res["multiple"]:
+        alt = res["alt"]
+        otro = (f"({', '.join(map(str, alt))})" if isinstance(alt, list) else "una dirección no acotada")
+        st.info(f"**Soluciones óptimas múltiples:** Z vale lo mismo en todo el segmento entre "
+                f"({', '.join(map(str, res['x']))}) y {otro}. Se detecta porque una variable no básica "
+                f"tiene costo reducido 0: puede entrar sin cambiar Z.", icon="🔀")
+    if res["degenerate"]:
+        st.info("**Solución degenerada:** hay una variable básica con valor 0 (o hubo empate en la razón "
+                "mínima). El método puede hacer iteraciones sin mejorar Z; por eso desempata con la regla "
+                "de Bland.", icon="⚠️")
+
+
+def solucion(p: Problema, res: dict[str, Any]) -> None:
+    """Valor óptimo, valor de cada variable y holgura o exceso de cada restricción."""
+    if res["status"] != "optimal":
+        return
+    html(f'<div class="z-optimo"><small>{"Máximo" if p.maximize else "Mínimo"} de Z</small><br>'
+         f'Z* = {html_fraccion(res["Z"])}{_aprox(res["Z"])}</div>')
+    valores = "".join(f'<div class="valor"><b>{nombre_unicode(f"x{j + 1}")}</b> = {html_fraccion(v)}{_aprox(v)}</div>'
+                      for j, v in enumerate(res["x"]))
+    html(f'<div class="valores">{valores}</div>')
+
+    filas = []
+    for i, (tipo, valor) in enumerate(res["holguras"]):
+        if valor == 0:
+            lectura = '<span class="estado-activa">activa</span> (se cumple justo en el límite)'
+        else:
+            unidades = "unidad" if valor == 1 else "unidades"
+            detalle = "sobra" if tipo == "holgura" else "supera el mínimo en"
+            if tipo == "holgura" and valor != 1:
+                detalle = "sobran"
+            lectura = (f'<span class="estado-libre">no activa</span> '
+                       f'({detalle} {html_fraccion(valor)} {unidades})')
+        filas.append([f"R{i + 1}", f"{SIMB[p.sense[i]]} {html_fraccion(p.b[i])}", tipo, html_fraccion(valor), lectura])
+    html(tabla_simple(["Restricción", "Límite", "Tipo", "Valor", "Lectura"], filas))
+
+
+def _aprox(valor: Fraction) -> str:
+    valor = Fraction(valor)
+    return "" if valor.denominator == 1 else f'<span class="aprox">≈ {float(valor):.4g}</span>'
+
+
+# ---------------------------------------------------------------- gráfico
+
+def metodo_grafico(p: Problema, res: dict[str, Any]) -> None:
+    fig, info = grafico(p, res)
+    if fig is None:
+        st.info(info["mensaje"] + " Use las pestañas de paso a paso y sensibilidad.", icon="📐")
+        return
+    if info["mensaje"]:
+        st.warning(info["mensaje"])
+    html('<p class="leyenda">Mueva el control "Paso" bajo la gráfica para ver cómo cada restricción recorta '
+         'la región factible, luego los vértices con su Z y por último la recta de isoutilidad en el óptimo.</p>')
+    st.plotly_chart(fig, width="stretch")
+    if info["vertices"]:
+        mejor = None
+        if res["status"] == "optimal":
+            mejor = {i for i, (_, _, z) in enumerate(info["vertices"]) if z == res["Z"]}
+        filas = [[f"({html_fraccion(x1)}, {html_fraccion(x2)})", html_fraccion(z),
+                  "★ óptimo" if mejor and i in mejor else ""] for i, (x1, x2, z) in enumerate(info["vertices"])]
+        html("<b>Vértices de la región factible</b>" + tabla_simple(["(x₁, x₂)", "Z", ""], filas))
+
+
+# ---------------------------------------------------------------- sensibilidad
+
+def _rango(rango, nombre: str) -> str:
+    menor, mayor = rango
+    izquierda = "−∞" if menor is None else html_fraccion(menor)
+    derecha = "+∞" if mayor is None else html_fraccion(mayor)
+    return f"{izquierda} ≤ {nombre} ≤ {derecha}"
+
+
+def _dentro(valor: Fraction, rango) -> bool:
+    return (rango[0] is None or valor >= rango[0]) and (rango[1] is None or valor <= rango[1])
+
+
+def sensibilidad(p: Problema, res: dict[str, Any], sens: Optional[dict[str, Any]]) -> None:
+    """Tablas de precios sombra y costos reducidos, con rangos e interpretación, y un simulador."""
+    if sens is None:
+        st.info("El análisis de sensibilidad solo está disponible cuando hay solución óptima.")
+        return
+
+    with pod("sens_b"):
+        titulo_pod("Precios sombra y rango de los lados derechos",
+                   "¿Cuánto cambia Z si cambia el recurso?")
+        filas = []
+        for i, y in enumerate(sens["sombra"]):
+            if y == 0:
+                lectura = "Recurso no escaso: aumentarlo no cambia Z."
+            else:
+                lectura = (f"Por cada unidad más de b{subindice(i + 1)} (dentro del rango), Z "
+                           f"{'aumenta' if y > 0 else 'disminuye'} {html_fraccion(abs(y))}.")
+            filas.append([f"R{i + 1}", f"<b>{html_fraccion(y)}</b>", html_fraccion(p.b[i]),
+                          _rango(sens["rango_b"][i], f"b{subindice(i + 1)}"), lectura])
+        html(tabla_simple(["Restricción", "Precio sombra", "b actual", "Rango de b", "Interpretación"], filas))
+
+    with pod("sens_c"):
+        titulo_pod("Costos reducidos y rango de los coeficientes de Z",
+                   "¿Cuánto puede cambiar c sin que cambie la solución?")
+        filas = []
+        for j, reducido in enumerate(sens["costos"]):
+            if sens["basica"][j]:
+                lectura = "Básica: está en la solución, su costo reducido es 0."
+            elif reducido == 0:
+                lectura = "No básica con costo reducido 0: hay óptimos alternativos."
+            else:
+                lectura = f"Producir una unidad de x{subindice(j + 1)} empeoraría Z en {html_fraccion(abs(reducido))}."
+            filas.append([nombre_unicode(f"x{j + 1}"), html_fraccion(p.c[j]), f"<b>{html_fraccion(reducido)}</b>",
+                          _rango(sens["rango_c"][j], f"c{subindice(j + 1)}"), lectura])
+        html(tabla_simple(["Variable", "c actual", "Costo reducido", "Rango de c", "Interpretación"], filas))
+
+    with pod("sens_sim"):
+        titulo_pod("Pruebe un cambio", "Simulador de lado derecho")
+        _simulador(p, res, sens)
+
+
+def _simulador(p: Problema, res: dict[str, Any], sens: dict[str, Any]) -> None:
+    """Cambia un b_i: dentro del rango usa el precio sombra; fuera, vuelve a resolver."""
+    # Las keys dependen del problema: si no, Streamlit conservaría los valores de un problema anterior.
+    firma = hashlib.md5(json.dumps(p.to_dict()).encode()).hexdigest()[:10]
+    izquierda, derecha = st.columns([1, 2])
+    with izquierda:
+        i = st.selectbox("Restricción", range(p.m), format_func=lambda k: f"R{k + 1}", key=f"sim_fila_{firma}")
+        nuevo = st.number_input(f"Nuevo lado derecho de R{i + 1}", value=float(p.b[i]), key=f"sim_b_{i}_{firma}")
+    nuevo_b = Fraction(str(nuevo)).limit_denominator(10_000)
+    delta = nuevo_b - p.b[i]
+    with derecha:
+        if _dentro(nuevo_b, sens["rango_b"][i]):
+            z_nuevo = res["Z"] + sens["sombra"][i] * delta
+            tarjeta("optimo", "Dentro del rango: la base óptima no cambia",
+                    f"<p>Z nuevo = Z + (precio sombra)·Δb = {html_fraccion(res['Z'])} + "
+                    f"({html_fraccion(sens['sombra'][i])})·({html_fraccion(delta)}) = "
+                    f"<b>{html_fraccion(z_nuevo)}</b></p>")
+        else:
+            b2 = p.b[:]
+            b2[i] = nuevo_b
+            otro, _ = construir(p.maximize, p.c, p.A, p.sense, b2)
+            nuevo_res = resolver(otro)
+            detalle = (f"Al resolver de nuevo, Z = <b>{html_fraccion(nuevo_res['Z'])}</b>."
+                       if nuevo_res["status"] == "optimal" else "Al resolver de nuevo, el problema deja de tener óptimo.")
+            tarjeta("alerta", "Fuera del rango: cambia la base óptima",
+                    f"<p>El precio sombra ya no sirve para predecir Z. {detalle}</p>")
+
+
+# ---------------------------------------------------------------- comparación
+
+def comparacion(p: Problema, gran_m: dict[str, Any], revisado: dict[str, Any]) -> None:
+    datos = comparar(p, gran_m, revisado)
+    (st.success if datos["mismo_camino"] else st.warning)(datos["conclusion"])
+
+    a, b, c = st.columns(3)
+    a.metric("Iteraciones (Gran M)", datos["iteraciones"][0])
+    b.metric("Iteraciones (revisado)", datos["iteraciones"][1])
+    c.metric("Números guardados por iteración", f"{datos['datos_por_iteracion'][0]} vs {datos['datos_por_iteracion'][1]}",
+             help="Tablero completo (m+1)×(n+1) frente a B⁻¹ y x_B (m² + m).")
+
+    filas = [[str(f["k"]), _nombre(f["gm_entra"]), _nombre(f["gm_sale"]), html_valor(f["gm_z"]),
+              _nombre(f["rv_entra"]), _nombre(f["rv_sale"]), html_valor(f["rv_z"]),
+              "✔ misma base" if f["misma_base"] else "✘"] for f in datos["filas"]]
+    html(tabla_simple(["Iter.", "Gran M: entra", "sale", "Z", "Revisado: entra", "sale", "Z", ""], filas))
+
+    izquierda, derecha = st.columns(2)
+    with izquierda:
+        tarjeta("entra", "Gran M (tablero)",
+                "<p>Actualiza todo el tablero en cada iteración con operaciones de fila. Es fácil de seguir a "
+                "mano porque se ve todo a la vez, pero recalcula columnas que quizá nunca entren.</p>")
+    with derecha:
+        tarjeta("pivote", "Simplex revisado",
+                "<p>Solo guarda B⁻¹. Con π = c<sub>B</sub>B⁻¹ calcula los costos reducidos y genera únicamente "
+                "la columna que entra. Hace menos cuentas cuando hay muchas variables, que es como trabajan "
+                "los programas reales.</p>")
+
+
+def _nombre(nombre: str) -> str:
+    return nombre if nombre == "—" else nombre_unicode(nombre)
+
+
+
+# ---------------------------------------------------------------- exportar
+
+def exportar(p: Problema, res: dict[str, Any], sens: Optional[dict[str, Any]]) -> None:
+    izquierda, derecha = st.columns(2)
+    with izquierda:
+        st.download_button(f"Descargar paso a paso en PDF ({res['metodo']})", pdf_bytes(texto(p, res, sens)),
+                           "paso_a_paso.pdf", "application/pdf", width="stretch", icon="📄")
+    with derecha:
+        st.download_button("Guardar el problema (JSON)", json.dumps(p.to_dict(), indent=1), "problema.json",
+                           "application/json", width="stretch", icon="💾")

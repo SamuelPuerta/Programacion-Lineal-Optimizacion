@@ -1,158 +1,199 @@
-"""Interfaz Streamlit: solo renderiza; la lógica está en modelo/simplex/grafico/sensibilidad."""
+"""Interfaz Streamlit. Solo organiza la página: los cálculos están en los demás módulos."""
+import hashlib
 import json
+
 import pandas as pd
 import streamlit as st
-from modelo import construir, desde_dict, SIMB
+
 from ejemplos import EJEMPLOS
+from entrada_texto import ErrorDeLectura, a_texto, interpretar
+from forma_estandar import construir_forma_estandar
+from interfaz import paso_a_paso, secciones
+from interfaz.componentes import html, pod, titulo_pod
+from interfaz.estilos import aplicar_estilos
+from modelo import SIMB, construir, desde_dict
+from sensibilidad import sensibilidad
 from simplex import resolver
 from simplex_revisado import resolver_revisado
-from comparacion import comparar
-from sensibilidad import sensibilidad
-from grafico import grafico
-from reporte import texto, pdf_bytes, tablero_filas, revisado_lineas
 
-st.set_page_config(page_title="Programación Lineal – Gran M y simplex revisado", layout="wide")
+st.set_page_config(page_title="Programación Lineal paso a paso", page_icon="∑", layout="wide")
+aplicar_estilos()
 ss = st.session_state
-cols = lambda n: [f"x{j+1}" for j in range(n)]
+
+GRAN_M, REVISADO = "Gran M (tablero)", "Simplex revisado"
+DIRECTA, PASO_A_PASO = "Solución directa", "Paso a paso"
 
 
-def cargar(d):
-    n, m = len(d["c"]), len(d["b"])
-    ss.n, ss.m, ss.opt = n, m, "Max" if d["max"] else "Min"
-    ss.obj = pd.DataFrame([[str(v) for v in d["c"]]], columns=cols(n))
-    ss.cons = pd.DataFrame([[*map(str, d["A"][i]), SIMB[d["sense"][i]], str(d["b"][i])] for i in range(m)],
-                           columns=cols(n) + ["Sentido", "LD"])
+def nombres_x(n: int) -> list[str]:
+    return [f"x{j + 1}" for j in range(n)]
+
+
+def cargar(datos: dict) -> None:
+    """Pone un problema en los editores; cambiar `ver` obliga a redibujarlos."""
+    n, m = len(datos["c"]), len(datos["b"])
+    ss.n, ss.m, ss.opt = n, m, "Max" if datos["max"] else "Min"
+    ss.obj = pd.DataFrame([[str(v) for v in datos["c"]]], columns=nombres_x(n))
+    ss.cons = pd.DataFrame([[*map(str, datos["A"][i]), SIMB[datos["sense"][i]], str(datos["b"][i])] for i in range(m)],
+                           columns=nombres_x(n) + ["Sentido", "LD"])
     ss.ver = ss.get("ver", 0) + 1
 
 
-def cb_ejemplo(): cargar(EJEMPLOS[ss.sel_ej])
+def al_elegir_ejemplo() -> None:
+    cargar(EJEMPLOS[ss.sel_ej])
 
 
-def cb_archivo():
-    f = ss.get("upl")
-    if f is None: return
+def al_cargar_archivo() -> None:
+    archivo = ss.get("upl")
+    if archivo is None:
+        return
     try:
-        pr, err = desde_dict(json.load(f))
-    except Exception:
-        pr, err = None, ["El archivo no es un JSON válido."]
-    if err: ss.err_carga = err
-    else: ss.err_carga = None; cargar(pr.to_dict())
+        problema, errores = desde_dict(json.load(archivo))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        problema, errores = None, ["El archivo no es un JSON válido."]
+    ss.err_carga = errores or None
+    if not errores:
+        cargar(problema.to_dict())
 
 
-if "n" not in ss: cargar(EJEMPLOS[next(iter(EJEMPLOS))])
+def al_interpretar_texto(clave: str) -> None:
+    try:
+        datos = interpretar(ss.get(clave, ""))
+        problema, errores = desde_dict(datos)
+    except ErrorDeLectura as error:
+        problema, errores = None, [str(error)]
+    ss.err_texto = errores or None
+    if not errores:
+        cargar(problema.to_dict())
 
-st.title("Programación Lineal – Gran M y simplex revisado")
+
+if "n" not in ss:
+    cargar(EJEMPLOS[next(iter(EJEMPLOS))])
+
+# ---------------------------------------------------------------- encabezado y barra lateral
+
+html('<div class="encabezado"><div class="logo">∑</div><div><h1>Programación lineal paso a paso</h1>'
+     '<p>Escriba un problema y vea cómo lo resuelven la Gran M y el simplex revisado, con fracciones exactas.</p>'
+     '</div></div>')
+
 with st.sidebar:
     st.header("Cargar problema")
     st.selectbox("Ejemplos del enunciado", list(EJEMPLOS), key="sel_ej")
-    st.button("Cargar ejemplo", on_click=cb_ejemplo, key="btn_ej")
+    st.button("Cargar ejemplo", on_click=al_elegir_ejemplo, key="btn_ej", width="stretch")
     st.file_uploader("Archivo JSON", type="json", key="upl")
-    st.button("Cargar archivo", on_click=cb_archivo, key="btn_arch")
-    for e in ss.get("err_carga") or []: st.error(e)
+    st.button("Cargar archivo", on_click=al_cargar_archivo, key="btn_arch", width="stretch")
+    for error in ss.get("err_carga") or []:
+        st.error(error)
+    st.divider()
+    with st.expander("Guía rápida y glosario"):
+        st.markdown(
+            "1. Escriba el problema o edítelo en la tabla.\n"
+            "2. Elija el método y el modo (directa o paso a paso).\n"
+            "3. Recorra las pestañas: paso a paso, gráfico, sensibilidad y comparación.\n\n"
+            "**Holgura (s):** lo que sobra en una restricción ≤.  \n"
+            "**Exceso (e):** lo que se pasa del mínimo en una ≥.  \n"
+            "**Artificial (a):** variable ficticia para arrancar; se penaliza con −M.  \n"
+            "**Costo reducido (zⱼ − cⱼ):** cuánto empeora Z por unidad de una variable no básica.  \n"
+            "**Precio sombra:** cuánto cambia Z si el lado derecho aumenta en 1.")
 
-c1, c2, c3 = st.columns(3)
-c1.number_input("Variables (n)", 1, 15, key="n")
-c2.number_input("Restricciones (m)", 1, 15, key="m")
-c3.radio("Objetivo", ["Max", "Min"], key="opt", horizontal=True)
+# ---------------------------------------------------------------- entrada del problema
 
-cs = cols(ss.n)
-ss.obj = ss.obj.reset_index(drop=True).reindex(index=[0], columns=cs, fill_value="0")
-cc = ss.cons.reset_index(drop=True).reindex(index=range(ss.m), columns=cs + ["Sentido", "LD"], fill_value="0")
-cc["Sentido"] = cc["Sentido"].where(cc["Sentido"].isin(["≤", "≥", "="]), "≤")
-cc.index = [f"R{i+1}" for i in range(ss.m)]
-key = f"{ss.get('ver', 0)}_{ss.n}_{ss.m}"
-st.subheader("Función objetivo (coeficientes; admite fracciones como 2/5)")
-obj = st.data_editor(ss.obj, key=f"obj_{key}", hide_index=True)
-st.subheader("Restricciones (x ≥ 0)")
-cons = st.data_editor(cc, key=f"cons_{key}",
-                      column_config={"Sentido": st.column_config.SelectboxColumn("Sentido", options=["≤", "≥", "="], required=True)})
-ss.obj, ss.cons = obj, cons
+with pod("entrada"):
+    titulo_pod("Problema", "Escríbalo como texto o edítelo en la tabla")
+    zona_texto = st.container()
 
-pr, errs = construir(ss.opt == "Max", [obj.iloc[0][c] for c in cs],
-                     [[cons.iloc[i][c] for c in cs] for i in range(ss.m)],
-                     [cons.iloc[i]["Sentido"] for i in range(ss.m)], [cons.iloc[i]["LD"] for i in range(ss.m)])
-if errs:
-    for e in errs: st.error(e)
+    with st.expander("Editar en tabla · agregar o quitar variables y restricciones", expanded=True):
+        c1, c2, c3 = st.columns(3)
+        c1.number_input("Variables (n)", 1, 15, key="n")
+        c2.number_input("Restricciones (m)", 1, 15, key="m")
+        c3.radio("Objetivo", ["Max", "Min"], key="opt", horizontal=True)
+
+        columnas = nombres_x(ss.n)
+        ss.obj = ss.obj.reset_index(drop=True).reindex(index=[0], columns=columnas, fill_value="0")
+        restricciones = ss.cons.reset_index(drop=True).reindex(index=range(ss.m), columns=columnas + ["Sentido", "LD"],
+                                                              fill_value="0")
+        restricciones["Sentido"] = restricciones["Sentido"].where(restricciones["Sentido"].isin(["≤", "≥", "="]), "≤")
+        restricciones.index = [f"R{i + 1}" for i in range(ss.m)]
+        version = f"{ss.get('ver', 0)}_{ss.n}_{ss.m}"
+        st.caption("Función objetivo (admite fracciones como 2/5 y decimales con punto o coma)")
+        objetivo = st.data_editor(ss.obj, key=f"obj_{version}", hide_index=True)
+        st.caption("Restricciones (todas las variables son ≥ 0)")
+        restricciones = st.data_editor(
+            restricciones, key=f"cons_{version}",
+            column_config={"Sentido": st.column_config.SelectboxColumn("Sentido", options=["≤", "≥", "="], required=True)})
+        ss.obj, ss.cons = objetivo, restricciones
+
+    pr, errores = construir(ss.opt == "Max", [objetivo.iloc[0][c] for c in columnas],
+                            [[restricciones.iloc[i][c] for c in columnas] for i in range(ss.m)],
+                            [restricciones.iloc[i]["Sentido"] for i in range(ss.m)],
+                            [restricciones.iloc[i]["LD"] for i in range(ss.m)])
+
+    with zona_texto:
+        texto_actual = a_texto(pr.to_dict()) if pr else ss.get("ultimo_texto", "")
+        ss.ultimo_texto = texto_actual
+        clave_texto = "txt_" + hashlib.md5(f"{texto_actual}{ss.get('ver', 0)}".encode()).hexdigest()[:10]
+        st.text_area("Problema en texto", value=texto_actual, key=clave_texto, height=130,
+                     help="Una restricción por línea (o separadas por ;). Ejemplo: max Z = 3x1 + 5x2, "
+                          "x1 <= 4, 2x2 <= 12, 3x1 + 2x2 <= 18")
+        st.button("Interpretar y resolver", type="primary", icon="⚡", key="btn_texto",
+                  on_click=al_interpretar_texto, args=(clave_texto,))
+        for error in ss.get("err_texto") or []:
+            st.error(error)
+
+if errores:
+    for error in errores:
+        st.error(error)
     st.stop()
-st.download_button("Guardar problema (JSON)", json.dumps(pr.to_dict(), indent=1), "problema.json", "application/json")
 
-metodo = st.radio("Método", ["Gran M (tablero)", "Simplex revisado"], horizontal=True, key="metodo")
-res_gm, res_rv = resolver(pr), resolver_revisado(pr)
-res = res_rv if metodo == "Simplex revisado" else res_gm
+# ---------------------------------------------------------------- resolución
+
+with pod("interpretacion"):
+    titulo_pod("Interpretación de la entrada", f"{pr.n} variables · {pr.m} restricciones")
+    st.latex(paso_a_paso.interpretacion_latex(pr))
+
+control_metodo, control_modo = st.columns(2)
+metodo = control_metodo.radio("Método", [GRAN_M, REVISADO], horizontal=True, key="metodo")
+modo = control_modo.radio("Modo de solución", [DIRECTA, PASO_A_PASO], horizontal=True, key="modo_sol")
+
+resultado_gran_m, resultado_revisado = resolver(pr), resolver_revisado(pr)
+res = resultado_revisado if metodo == REVISADO else resultado_gran_m
 sens = sensibilidad(pr, res)
-t1, t2, t3, t5, t4 = st.tabs(["Solución", "Método gráfico", "Sensibilidad", "Comparar métodos", "Exportar PDF"])
 
-with t1:
-    modo = st.radio("Modo de solución", ["Solución directa", "Paso a paso"], horizontal=True, key="modo_sol")
-    if res["status"] == "infeasible": st.error("El problema no tiene solución factible.")
-    elif res["status"] == "unbounded": st.warning("Solución no acotada: Z puede mejorar indefinidamente.")
-    elif res["status"] == "error": st.error("No se pudo resolver el problema (demasiadas iteraciones).")
+with pod("resultado"):
+    titulo_pod("Resultado", res["metodo"])
+    secciones.estado(res)
+    secciones.solucion(pr, res)
+    secciones.avisos_especiales(res)
+
+pestanas = st.tabs(["🧮 Paso a paso", "📈 Método gráfico", "🎯 Sensibilidad", "⚖️ Comparar métodos", "⬇️ Exportar"])
+
+with pestanas[0]:
+    if modo == DIRECTA:
+        st.info("Está en **solución directa**: arriba ve solo el resultado. Elija **Paso a paso** para ver la "
+                "forma estándar y cada iteración con su justificación.", icon="👆")
     else:
-        st.success(f"Solución óptima: Z = {res['Z']}")
-        st.dataframe(pd.DataFrame({"Variable": cs, "Valor": [str(v) for v in res["x"]]}), hide_index=True)
-        st.dataframe(pd.DataFrame({"Restricción": [f"R{i+1}" for i in range(pr.m)],
-                                   "Tipo": [t for t, _ in res["holguras"]],
-                                   "Valor": [str(v) for _, v in res["holguras"]]}), hide_index=True)
-        if res["multiple"]:
-            alt = res["alt"]
-            st.info("Soluciones óptimas múltiples: Z es igual en todo el segmento entre "
-                    f"({', '.join(map(str, res['x']))}) y " +
-                    (f"({', '.join(map(str, alt))})." if isinstance(alt, list) else "una dirección no acotada de óptimos."))
-        if res["degenerate"]: st.info("Solución degenerada: hay una variable básica con valor 0 (o empate en la razón mínima).")
-    if modo == "Paso a paso":
-        st.markdown("#### Forma estándar")
-        st.code("\n".join(res["estandar"]), language=None)
-        if not pr.maximize: st.caption("Para Min, la fila Z' corresponde a Z' = -Z (el Z final se reporta ya corregido).")
-        for stp in res["steps"]:
-            st.markdown(f"#### {'Iteración ' + str(stp['k']) if stp['k'] else 'Tablero inicial'}"
-                        + (" (final)" if stp["enter"] is None and stp["k"] else ""))
-            if "B_inv" in stp:
-                st.code("\n".join(revisado_lineas(res, stp)), language=None)
-            else:
-                h, r = tablero_filas(res, stp)
-                st.dataframe(pd.DataFrame(r, columns=h), hide_index=True)
-            st.markdown(stp["texto"])
-            if stp.get("operaciones"): st.code("\n".join(stp["operaciones"]), language=None)
+        forma = construir_forma_estandar(pr)
+        with pod("forma"):
+            titulo_pod("1 · Forma estándar", "Holguras, excesos y artificiales")
+            paso_a_paso.forma_estandar(pr, forma)
+        with pod("iteraciones"):
+            titulo_pod("2 · Iteraciones", res["metodo"])
+            firma = hashlib.md5(json.dumps(pr.to_dict()).encode()).hexdigest()[:10]
+            paso_a_paso.iteraciones(forma, res, clave=f"{metodo}_{firma}")
 
-with t2:
-    fig, info = grafico(pr, res)
-    if fig is None: st.info(info["mensaje"])
-    else:
-        if info["mensaje"]: st.warning(info["mensaje"])
-        st.plotly_chart(fig, width="stretch")
-        if info["vertices"]:
-            st.dataframe(pd.DataFrame([(str(a), str(b), str(z)) for a, b, z in info["vertices"]],
-                                      columns=["x1", "x2", "Z"]), hide_index=True)
+with pestanas[1]:
+    with pod("grafico"):
+        titulo_pod("Método gráfico", "Solo para 2 variables")
+        secciones.metodo_grafico(pr, res)
 
-with t3:
-    if sens is None: st.info("El análisis de sensibilidad solo está disponible cuando hay solución óptima.")
-    else:
-        inf = lambda v, s: s if v is None else str(v)
-        st.markdown("**Precios sombra y rango del lado derecho**")
-        rows = []
-        for i in range(pr.m):
-            y = sens["sombra"][i]
-            tx = ("Restricción no activa o con holgura: cambiar su LD no altera Z." if y == 0 else
-                  f"Si el LD aumenta 1 unidad (dentro del rango), Z {'aumenta' if y > 0 else 'disminuye'} en {abs(y)}.")
-            rows.append((f"R{i+1}", str(y), str(pr.b[i]), f"[{inf(sens['rango_b'][i][0], '-∞')}, {inf(sens['rango_b'][i][1], '+∞')}]", tx))
-        st.dataframe(pd.DataFrame(rows, columns=["Restricción", "Precio sombra", "LD actual", "Rango LD", "Interpretación"]), hide_index=True)
-        st.markdown("**Costos reducidos y rango de los coeficientes de Z**")
-        rows = []
-        for j in range(pr.n):
-            r = sens["costos"][j]
-            tx = ("Variable básica: costo reducido 0." if sens["basica"][j] else
-                  f"Forzar 1 unidad de x{j+1} empeora Z en {abs(r)}." if r != 0 else
-                  "Costo reducido 0: hay óptimos alternativos.")
-            rows.append((f"x{j+1}", str(pr.c[j]), str(r), f"[{inf(sens['rango_c'][j][0], '-∞')}, {inf(sens['rango_c'][j][1], '+∞')}]", tx))
-        st.dataframe(pd.DataFrame(rows, columns=["Variable", "c actual", "Costo reducido", "Rango c", "Interpretación"]), hide_index=True)
+with pestanas[2]:
+    secciones.sensibilidad(pr, res, sens)
 
-with t5:
-    cmp = comparar(pr, res_gm, res_rv)
-    (st.success if cmp["mismo_camino"] else st.warning)(cmp["conclusion"])
-    st.dataframe(pd.DataFrame([(f["k"], f["gm_entra"], f["gm_sale"], str(f["gm_z"]), f["rv_entra"], f["rv_sale"], str(f["rv_z"]))
-                               for f in cmp["filas"]],
-                              columns=["Iteración", "Gran M: entra", "Gran M: sale", "Gran M: Z", "Revisado: entra", "Revisado: sale", "Revisado: Z"]),
-                 hide_index=True)
+with pestanas[3]:
+    with pod("comparacion"):
+        titulo_pod("Gran M vs. simplex revisado", "Mismo problema, mismas reglas")
+        secciones.comparacion(pr, resultado_gran_m, resultado_revisado)
 
-with t4:
-    st.download_button("Descargar paso a paso (PDF)", pdf_bytes(texto(pr, res, sens)), "paso_a_paso.pdf", "application/pdf")
+with pestanas[4]:
+    with pod("exportar"):
+        titulo_pod("Exportar")
+        secciones.exportar(pr, res, sens)

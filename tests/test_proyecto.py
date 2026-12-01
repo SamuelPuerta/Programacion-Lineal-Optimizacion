@@ -188,7 +188,7 @@ def test_operaciones_de_fila():
     assert "Gran M" not in r["estandar"][1]      # sin artificiales no se habla de Gran M
 
 
-# ---------------- entrada en texto ----------------
+# ---------------- entrada en texto e interfaz pedagógica ----------------
 from entrada_texto import ErrorDeLectura, a_texto, interpretar
 
 
@@ -210,3 +210,21 @@ def test_texto_errores_claros(texto):
     with pytest.raises(ErrorDeLectura):
         interpretar(texto)
 
+
+def test_ui_paso_a_paso_ambos_metodos():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(os.path.join(os.path.dirname(__file__), "..", "app.py"), default_timeout=60).run()
+    at.radio(key="modo_sol").set_value("Paso a paso").run()
+    for nm in EJEMPLOS:
+        at.selectbox(key="sel_ej").select(nm).run(); at.button(key="btn_ej").click().run()
+        for metodo in ("Gran M (tablero)", "Simplex revisado"):
+            at.radio(key="metodo").set_value(metodo).run()
+            assert not at.exception, (nm, metodo)
+            siguiente = [b for b in at.button if b.key and b.key.startswith("sig_")]
+            if siguiente and not siguiente[0].disabled:
+                siguiente[0].click().run(); assert not at.exception, (nm, metodo)
+            todas = [t for t in at.toggle if t.key and t.key.startswith("todas_")]
+            todas[0].set_value(True).run(); assert not at.exception, (nm, metodo)
+    at.text_area[0].input("max Z = 3x1 + 5x2\nx1 <= 4\n2x2 <= 12\n3x1 + 2x2 <= 18").run()
+    at.button(key="btn_texto").click().run()
+    assert not at.exception and any("Z* = " in m.value for m in at.markdown)

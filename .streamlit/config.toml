@@ -1,0 +1,12 @@
+# Tema claro fijo: los colores del paso a paso están pensados (y medidos en
+# contraste WCAG AA) sobre fondo blanco.
+[theme]
+base = "light"
+primaryColor = "#C2410C"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F5F4"
+textColor = "#1C1917"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
