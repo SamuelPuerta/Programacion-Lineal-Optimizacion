@@ -10,14 +10,13 @@ from entrada_texto import ErrorDeLectura, a_texto, interpretar
 from forma_estandar import construir_forma_estandar
 from interfaz import paso_a_paso, secciones
 from interfaz.componentes import html, pod, titulo_pod
-from interfaz.estilos import aplicar_estilos
+from interfaz.estilos import CLARO, OSCURO, aplicar_estilos
 from modelo import SIMB, construir, desde_dict
 from sensibilidad import sensibilidad
 from simplex import resolver
 from simplex_revisado import resolver_revisado
 
 st.set_page_config(page_title="Programación Lineal paso a paso", page_icon="∑", layout="wide")
-aplicar_estilos()
 ss = st.session_state
 
 GRAN_M, REVISADO = "Gran M (tablero)", "Simplex revisado"
@@ -66,14 +65,28 @@ def al_interpretar_texto(clave: str) -> None:
         cargar(problema.to_dict())
 
 
+def al_cambiar_tema() -> None:
+    # El tema queda en la URL (?tema=oscuro) para que se conserve al recargar la página.
+    st.query_params["tema"] = ss.tema
+
+
 if "n" not in ss:
     cargar(EJEMPLOS[next(iter(EJEMPLOS))])
+if "tema" not in ss:
+    ss.tema = OSCURO if st.query_params.get("tema") == OSCURO else CLARO
 
 # ---------------------------------------------------------------- encabezado y barra lateral
 
-html('<div class="encabezado"><div class="logo">∑</div><div><h1>Programación lineal paso a paso</h1>'
-     '<p>Escriba un problema y vea cómo lo resuelven la Gran M y el simplex revisado, con fracciones exactas.</p>'
-     '</div></div>')
+titulo, selector_tema = st.columns([5, 1.4], vertical_alignment="center")
+with titulo:
+    html('<div class="encabezado"><div class="logo">∑</div><div><h1>Programación lineal paso a paso</h1>'
+         '<p>Escriba un problema y vea cómo lo resuelven la Gran M y el simplex revisado, con fracciones exactas.</p>'
+         '</div></div>')
+with selector_tema:
+    st.segmented_control("Tema", [CLARO, OSCURO], required=True, key="tema", on_change=al_cambiar_tema,
+                         format_func=lambda tema: "☀️ Claro" if tema == CLARO else "🌙 Oscuro",
+                         label_visibility="collapsed", width="stretch")
+aplicar_estilos()
 
 with st.sidebar:
     st.header("Cargar problema")

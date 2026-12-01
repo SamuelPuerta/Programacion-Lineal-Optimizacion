@@ -11,6 +11,7 @@ import streamlit as st
 from comparacion import comparar
 from grafico import grafico
 from interfaz.componentes import html, pod, tabla_simple, tarjeta, titulo_pod
+from interfaz.estilos import estilo_grafico
 from interfaz.notacion import html_fraccion, html_valor, nombre_unicode, subindice
 from modelo import SIMB, Problema, construir
 from reporte import pdf_bytes, texto
@@ -90,7 +91,8 @@ def metodo_grafico(p: Problema, res: dict[str, Any]) -> None:
         st.warning(info["mensaje"])
     html('<p class="leyenda">Mueva el control "Paso" bajo la gráfica para ver cómo cada restricción recorta '
          'la región factible, luego los vértices con su Z y por último la recta de isoutilidad en el óptimo.</p>')
-    st.plotly_chart(fig, width="stretch")
+    estilo_grafico(fig)
+    st.plotly_chart(fig, width="stretch", theme=None)
     if info["vertices"]:
         mejor = None
         if res["status"] == "optimal":

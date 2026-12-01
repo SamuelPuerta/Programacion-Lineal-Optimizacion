@@ -5,7 +5,7 @@ import re
 from fractions import Fraction
 from typing import Iterable, Sequence
 
-from interfaz.estilos import COLOR_TIPO
+from interfaz.estilos import color_tipo
 from valor_m import ValorM
 
 _SUBINDICES = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
@@ -55,9 +55,8 @@ def html_valor(valor: ValorM | Fraction | int | None) -> str:
 
 
 def chip_variable(nombre: str, tipo: str, marcado: bool = False) -> str:
-    color, fondo = COLOR_TIPO[tipo]
-    clase = "chip marcado" if marcado else "chip"
-    return f'<span class="{clase}" style="color:{color};background:{fondo}">{nombre_unicode(nombre)}</span>'
+    clase = f"chip tipo-{tipo}" + (" marcado" if marcado else "")
+    return f'<span class="{clase}">{nombre_unicode(nombre)}</span>'
 
 
 # ---------------------------------------------------------------- LaTeX
@@ -92,7 +91,7 @@ def latex_expresion(coeficientes: Iterable, nombres: Sequence[str],
             continue
         variable = nombre_latex(nombre)
         if tipos is not None and tipos[k] != "x":
-            variable = f"\\textcolor{{{COLOR_TIPO[tipos[k]][0]}}}{{{variable}}}"
+            variable = f"\\textcolor{{{color_tipo(tipos[k])}}}{{{variable}}}"
         negativo = coef < 0
         magnitud = -coef if negativo else coef
         if magnitud == 1:

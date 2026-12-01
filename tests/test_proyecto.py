@@ -228,3 +228,13 @@ def test_ui_paso_a_paso_ambos_metodos():
     at.text_area[0].input("max Z = 3x1 + 5x2\nx1 <= 4\n2x2 <= 12\n3x1 + 2x2 <= 18").run()
     at.button(key="btn_texto").click().run()
     assert not at.exception and any("Z* = " in m.value for m in at.markdown)
+
+
+def test_ui_tema_oscuro_desde_la_url():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(os.path.join(os.path.dirname(__file__), "..", "app.py"), default_timeout=60)
+    at.query_params["tema"] = "oscuro"
+    at.run()
+    assert not at.exception and at.session_state["tema"] == "oscuro"
+    assert any("#121212" in m.value for m in at.markdown)
+    at.radio(key="modo_sol").set_value("Paso a paso").run(); assert not at.exception

@@ -48,9 +48,13 @@ streamlit run app.py
    - *Método gráfico*, *Sensibilidad* (con un simulador de cambios en el lado
      derecho), *Comparar métodos* y *Exportar* (PDF y JSON).
 
-La interfaz usa un tema claro fijo (`.streamlit/config.toml`) con colores de
-contraste WCAG AA; los resaltados llevan además una etiqueta (↓ entra,
-← sale) para no depender solo del color.
+**Tema claro u oscuro:** se cambia con el botón ☀️ Claro / 🌙 Oscuro de la
+esquina superior y queda guardado en la URL (`?tema=oscuro`). El modo claro
+usa un fondo marfil en lugar de blanco puro para no encandilar; el oscuro
+sigue la recomendación de Material Design (gris #121212 y texto blanco roto,
+no negro ni blanco puros). En ambos los colores cumplen contraste WCAG AA y
+los resaltados llevan además una etiqueta (↓ entra, ← sale) para no depender
+solo del color.
 
 ## Pruebas
 

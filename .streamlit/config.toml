@@ -1,11 +1,11 @@
-# Tema claro fijo: los colores del paso a paso están pensados (y medidos en
-# contraste WCAG AA) sobre fondo blanco.
+# Tema base (modo claro). Fondo marfil en lugar de blanco puro para reducir
+# el deslumbramiento; el modo oscuro se aplica desde interfaz/estilos.py.
 [theme]
 base = "light"
 primaryColor = "#C2410C"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F5F5F4"
-textColor = "#1C1917"
+backgroundColor = "#F3F1EC"
+secondaryBackgroundColor = "#E9E6DF"
+textColor = "#1F1D1A"
 font = "sans serif"
 
 [browser]
