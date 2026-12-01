@@ -310,7 +310,9 @@ def test_ui_modo_pon_a_prueba(metodo):
     salida.set_value("s₁").run()
     [b for b in at.button if b.key.startswith("pq_comprobar_")][0].click().run()
     assert not at.exception and any("razón" in e.value for e in at.error)
-    assert any("Aciertos: 1 de 2" in m.value for m in at.markdown)
+    insignias = " ".join(m.value for m in at.markdown)
+    assert "Aciertos <b>1 de 2</b>" in insignias and "Racha <b>0</b>" in insignias
+    assert "prueba-ok" in insignias and "prueba-fila-mal" in insignias   # marcas verde y roja en el tablero
 
 
 # ---------------- ejemplos con historia ----------------
@@ -398,3 +400,12 @@ def test_ui_reto_comprobar_sin_resolver_si_hay_errores():
     at.button(key="btn_reto_comprobar").click().run()
     assert not at.exception and any("por revisar" in w.value for w in at.warning)
     assert "Z* =" not in " ".join(m.value for m in at.markdown)
+
+
+def test_tablero_marca_las_elecciones_del_estudiante():
+    from interfaz.componentes import tablero_html
+    r = resolver(P(1)); paso = r["steps"][0]          # entra x2 (columna 1), sale la fila 1
+    html_ok = tablero_html(r, paso, columna_elegida=(1, True), fila_elegida=(1, True))
+    assert "prueba-ok" in html_ok and "prueba-fila-ok" in html_ok and "↓ entra ✓" in html_ok
+    html_mal = tablero_html(r, paso, columna_elegida=(0, False), fila_elegida=(0, False))
+    assert "prueba-mal" in html_mal and "prueba-fila-mal" in html_mal and "✗ su elección" in html_mal

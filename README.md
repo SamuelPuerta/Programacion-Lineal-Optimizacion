@@ -23,7 +23,7 @@ Todas las cuentas se hacen con fracciones exactas, así que la aplicación muest
 | Método gráfico | Con dos variables: región factible sombreada, restricciones con nombre, vértices con su Z y recta de isoutilidad en el óptimo, con una línea de tiempo que la construye paso a paso y termina mostrando el **recorrido del simplex**: los vértices que visita el método, numerados por iteración. Con más de dos variables avisa que no aplica. |
 | Análisis de sensibilidad | Precios sombra, costos reducidos, rangos de los coeficientes de Z y de los lados derechos, con su interpretación y un simulador de cambios. |
 | Casos sin solución única | Mensajes claros para problemas infactibles, no acotados, con óptimos múltiples o degenerados. |
-| Interfaz gráfica | Aplicación web con tarjetas, pestañas, modo claro y modo oscuro, y colores con buen contraste. Trae **ejemplos con historia**: situaciones reales contadas en palabras que el estudiante debe plantear por su cuenta (variables, objetivo y restricciones). La app revisa el planteamiento, acepta formas equivalentes y explica cada error; también se puede ver el planteamiento correcto para compararlo con el propio intento. |
+| Interfaz gráfica | Aplicación web con tarjetas, pestañas y modo claro u oscuro. En el paso a paso, las tarjetas de justificación van en cuadrícula con un color por acción, cada iteración entra con una transición suave, la fila y la columna bajo el cursor se iluminan y la columna de variables básicas queda fija al desplazarse. Trae **ejemplos con historia**: situaciones reales contadas en palabras que el estudiante debe plantear por su cuenta (variables, objetivo y restricciones). La app revisa el planteamiento, acepta formas equivalentes y explica cada error; también se puede ver el planteamiento correcto para compararlo con el propio intento. |
 
 **Bonificaciones incluidas:** los dos métodos con una pestaña que compara sus iteraciones, fracciones exactas en todo el paso a paso, exportación del paso a paso a PDF y carga y guardado de problemas en JSON.
 
@@ -31,6 +31,8 @@ Todas las cuentas se hacen con fracciones exactas, así que la aplicación muest
 
 - Python 3.10 o superior.
 - Las librerías de `requirements.txt` (Streamlit, Plotly, pandas, fpdf2 y, solo para las pruebas, SciPy y pytest).
+  La versión de Streamlit está fija en la 1.67, que es con la que se probó la interfaz: una versión distinta podría cambiar algunos colores o estilos.
+- Conexión a internet solo para la fuente monoespaciada del tablero (Fira Code). Sin conexión, la app funciona igual y usa la fuente monoespaciada del sistema.
 
 ## Instalación
 
@@ -75,13 +77,28 @@ El navegador abre la aplicación en `http://localhost:8501`. Por ahora la aplica
 2. Revisar la **interpretación** del modelo y elegir el **método** y el **modo**.
 3. Recorrer las pestañas: **Paso a paso**, **Método gráfico**, **Sensibilidad**, **Comparar métodos** y **Exportar**.
 4. Para practicar, activar el modo **Pon a prueba** en el paso a paso, o cargar un **ejemplo con historia** desde la barra lateral.
-5. Cambiar entre modo claro y oscuro con el botón de la esquina superior derecha.
+5. Cambiar entre modo claro y oscuro con el botón **Claro / Oscuro** de la esquina superior derecha. La elección se guarda en la dirección de la página (`?tema=oscuro`).
 
 El paso a paso completo, con capturas de dos problemas resueltos, está en el [manual de usuario](docs/manual_usuario.tex).
 
+## Diseño de la interfaz
+
+- **Colores por tema:** todos los colores se definen como variables en `interfaz/estilos.py` (`PALETAS`). El modo
+  claro usa un fondo papel cálido y tarjetas marfil, sin blanco puro, para no encandilar. El oscuro usa un fondo
+  pizarra y texto blanco roto, sin negro ni blanco puros.
+- **Contraste:** el texto de las celdas resaltadas del tablero (columna que entra, fila que sale y pivote) tiene un
+  contraste de al menos 7:1 en los dos temas, el nivel más alto de las pautas de accesibilidad WCAG. Los
+  resaltados llevan además una etiqueta (↓ entra, ← sale) para no depender solo del color.
+- **Números:** las cifras y los términos con M del tablero usan una fuente monoespaciada con cifras del mismo ancho,
+  para que las columnas queden alineadas.
+- **Movimiento:** las transiciones duran 250 ms y se desactivan si el sistema tiene activada la opción de reducir
+  el movimiento.
+- **Rendimiento:** los resultados de cada problema se guardan en memoria, así que navegar por las iteraciones no
+  vuelve a resolverlo. Una interacción típica responde en menos de 100 ms.
+
 ## Pruebas
 
-El proyecto incluye 67 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
+El proyecto incluye 68 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
 
 ```
 python -m pytest -q tests

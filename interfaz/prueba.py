@@ -39,6 +39,7 @@ class Evaluacion:
 
     nivel: str  # "correcta", "empate" o "incorrecta"
     mensaje: str
+    elegida: Optional[int] = None  # columna (entra) o fila (sale) que eligió; None si eligió "Ninguna"
 
     @property
     def cuenta_como_acierto(self) -> bool:
@@ -132,9 +133,31 @@ def estado(clave: str, k: int) -> dict[str, Any]:
     return st.session_state.setdefault(_clave_paso(clave, k), {"etapa": ELIGE_ENTRA, "entra": None, "sale": None})
 
 
+ACIERTOS, INTENTOS, RACHA, MEJOR_RACHA = range(4)
+
+
 def puntaje(clave: str) -> list[int]:
-    """[aciertos, intentos] del problema actual."""
-    return st.session_state.setdefault(f"pq_puntaje_{clave}", [0, 0])
+    """[aciertos, intentos, racha actual, mejor racha] del problema actual."""
+    return st.session_state.setdefault(f"pq_puntaje_{clave}", [0, 0, 0, 0])
+
+
+def _indice_elegido(res: dict[str, Any], paso: dict[str, Any], opcion: str, que: str) -> Optional[int]:
+    """Columna (al elegir qué entra) o fila (al elegir qué sale) que corresponde a la opción."""
+    if opcion in (NINGUNA_ENTRA, NINGUNA_SALE):
+        return None
+    if que == ELIGE_ENTRA:
+        return [_nombre(res, j) for j in range(len(res["names"]))].index(opcion)
+    return [_nombre(res, j) for j in paso["basis"]].index(opcion)
+
+
+def marcas(clave: str, k: int) -> tuple[Optional[tuple[int, bool]], Optional[tuple[int, bool]]]:
+    """(columna elegida, fila elegida) con su acierto, para marcarlas en el tablero."""
+    datos = estado(clave, k)
+    def marca(evaluacion: Optional[Evaluacion]):
+        if evaluacion is None or evaluacion.elegida is None:
+            return None
+        return evaluacion.elegida, evaluacion.cuenta_como_acierto
+    return marca(datos["entra"]), marca(datos["sale"])
 
 
 def comprobar(clave: str, k: int, res: dict[str, Any], widget: str, que: str) -> None:
@@ -144,11 +167,17 @@ def comprobar(clave: str, k: int, res: dict[str, Any], widget: str, que: str) ->
     if opcion is None:
         return
     evaluacion = (evaluar_entrada if que == ELIGE_ENTRA else evaluar_salida)(res, paso, opcion)
+    evaluacion.elegida = _indice_elegido(res, paso, opcion, que)
     datos = estado(clave, k)
     datos[que] = evaluacion
     marcador = puntaje(clave)
-    marcador[1] += 1
-    marcador[0] += evaluacion.cuenta_como_acierto
+    marcador[INTENTOS] += 1
+    if evaluacion.cuenta_como_acierto:
+        marcador[ACIERTOS] += 1
+        marcador[RACHA] += 1
+        marcador[MEJOR_RACHA] = max(marcador[MEJOR_RACHA], marcador[RACHA])
+    else:
+        marcador[RACHA] = 0
     termina = que == ELIGE_SALE or paso["enter"] is None or paso["leave"] is None
     datos["etapa"] = REVELADO if termina else ELIGE_SALE
 
@@ -160,7 +189,7 @@ def revelar(clave: str, k: int) -> None:
 def reiniciar(clave: str, total: int) -> None:
     for k in range(total):
         st.session_state.pop(_clave_paso(clave, k), None)
-    st.session_state[f"pq_puntaje_{clave}"] = [0, 0]
+    st.session_state[f"pq_puntaje_{clave}"] = [0, 0, 0, 0]
 
 
 def mostrar_evaluacion(evaluacion: Optional[Evaluacion]) -> None:
@@ -169,6 +198,6 @@ def mostrar_evaluacion(evaluacion: Optional[Evaluacion]) -> None:
     if evaluacion.nivel == "correcta":
         st.success(evaluacion.mensaje, icon="✅")
     elif evaluacion.nivel == "empate":
-        st.info(evaluacion.mensaje, icon="🤝")
+        st.info(evaluacion.mensaje)
     else:
         st.error(evaluacion.mensaje, icon="❌")

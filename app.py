@@ -116,6 +116,20 @@ def al_interpretar_texto(clave: str) -> None:
         cargar(problema.to_dict(), conservar_historia=ss.get("reto") == RETO_PENDIENTE)
 
 
+@st.cache_resource(max_entries=64, show_spinner=False)
+def resolver_ambos(problema_json: str) -> tuple[dict, dict]:
+    """Resuelve con los dos métodos y guarda el resultado en memoria.
+
+    Streamlit vuelve a ejecutar la página en cada clic (Siguiente, cambiar de
+    pestaña...). Sin esta memoria, cada clic resolvería otra vez el problema
+    completo con los dos métodos aunque no haya cambiado. La clave es el
+    problema en JSON; los resultados no se modifican después de calcularse,
+    así que se pueden compartir sin copiarlos.
+    """
+    problema, _ = desde_dict(json.loads(problema_json))
+    return resolver(problema), resolver_revisado(problema)
+
+
 def al_cambiar_tema() -> None:
     # El tema queda en la URL (?tema=oscuro) para que se conserve al recargar la página.
     st.query_params["tema"] = ss.tema
@@ -138,7 +152,10 @@ with titulo:
          '</div></div>')
 with selector_tema:
     st.segmented_control("Tema", [CLARO, OSCURO], required=True, key="tema", on_change=al_cambiar_tema,
-                         format_func=lambda tema: "☀️ Claro" if tema == CLARO else "🌙 Oscuro",
+                         # Íconos vectoriales de Material + texto: se ven igual en todos los sistemas
+                         # (los emojis cambian de dibujo según el sistema operativo) y el texto los aclara.
+                         format_func=lambda tema: ":material/light_mode: Claro" if tema == CLARO
+                         else ":material/dark_mode: Oscuro",
                          label_visibility="collapsed", width="stretch")
 aplicar_estilos()
 
@@ -171,8 +188,8 @@ historia_cargada = HISTORIAS.get(ss.get("historia"))
 reto_pendiente = historia_cargada is not None and ss.reto == RETO_PENDIENTE
 if historia_cargada:
     with pod("historia"):
-        titulo_pod(f"📖 {historia_cargada.titulo}",
-                   "Reto de planteamiento" if reto_pendiente else "Del enunciado al modelo")
+        secciones.caso_cabecera(historia_cargada.titulo,
+                                "Reto de planteamiento" if reto_pendiente else "Del enunciado al modelo")
         secciones.historia_narracion(historia_cargada)
         if reto_pendiente:
             secciones.reto_instrucciones(historia_cargada, ss.n, ss.reto_ver)
@@ -221,7 +238,7 @@ with pod("entrada"):
                           "x1 <= 4, 2x2 <= 12, 3x1 + 2x2 <= 18")
         if not reto_pendiente:
             # En el reto este paso lo hace "Comprobar y resolver", debajo de la sección.
-            st.button("Interpretar y resolver", type="primary", icon="⚡", key="btn_texto",
+            st.button("Interpretar y resolver", type="primary", key="btn_texto",
                       on_click=al_interpretar_texto, args=(clave_texto,))
         for error in ss.get("err_texto") or []:
             st.error(error)
@@ -230,11 +247,14 @@ if reto_pendiente:
     # Mientras el reto está pendiente no se muestra la solución: primero el estudiante plantea el modelo.
     with pod("reto_acciones"):
         titulo_pod("¿Listo su planteamiento?", "Reto de planteamiento")
+        elegidas = sum(ss.get(f"sig_{ss.reto_ver}_{j}") is not None for j in range(ss.n))
+        modelo_escrito = pr is not None or bool(ss.get(clave_texto, "").strip())
+        secciones.reto_progreso(elegidas, ss.n, modelo_escrito, ss.get("reto_revision"))
         comprobar, ver = st.columns(2)
-        comprobar.button("✅ Comprobar y resolver", type="primary", key="btn_reto_comprobar",
+        comprobar.button("Comprobar y resolver", type="primary", key="btn_reto_comprobar",
                          on_click=al_comprobar_reto, args=(clave_texto,), width="stretch",
                          help="Lee lo que escribió, revisa el planteamiento y, si es correcto, muestra la solución.")
-        ver.button("💡 Ver el planteamiento y rellenarlo", key="btn_reto_ver",
+        ver.button("Ver el planteamiento y rellenarlo", key="btn_reto_ver",
                    on_click=al_ver_planteamiento, args=(clave_texto,), width="stretch",
                    help="Carga el modelo correcto, lo resuelve y lo muestra junto a su intento.")
         zona_revision = st.container()
@@ -251,7 +271,7 @@ if reto_pendiente:
     with zona_revision:
         secciones.reto_revision(ss.get("reto_revision"))
     st.info("Cuando el planteamiento sea correcto (o elija verlo), aquí aparecerán la solución, el paso a paso, "
-            "el método gráfico y la sensibilidad.", icon="🔒")
+            "el método gráfico y la sensibilidad.")
     st.stop()
 
 if errores:
@@ -271,7 +291,7 @@ control_metodo, control_modo = st.columns(2)
 metodo = control_metodo.radio("Método", [GRAN_M, REVISADO], horizontal=True, key="metodo")
 modo = control_modo.radio("Modo de solución", [DIRECTA, PASO_A_PASO], horizontal=True, key="modo_sol")
 
-resultado_gran_m, resultado_revisado = resolver(pr), resolver_revisado(pr)
+resultado_gran_m, resultado_revisado = resolver_ambos(json.dumps(pr.to_dict()))
 res = resultado_revisado if metodo == REVISADO else resultado_gran_m
 sens = sensibilidad(pr, res)
 
@@ -291,7 +311,7 @@ pestanas = st.tabs(["🧮 Paso a paso", "📈 Método gráfico", "🎯 Sensibili
 with pestanas[0]:
     if modo == DIRECTA:
         st.info("Está en **solución directa**: arriba ve solo el resultado. Elija **Paso a paso** para ver la "
-                "forma estándar y cada iteración con su justificación.", icon="👆")
+                "forma estándar y cada iteración con su justificación.")
     else:
         forma = construir_forma_estandar(pr)
         with pod("forma"):

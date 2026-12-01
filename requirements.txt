@@ -1,4 +1,5 @@
-streamlit>=1.49
+# Versión fija: la interfaz se probó con Streamlit 1.67 y parte de sus estilos depende de él.
+streamlit==1.67.*
 plotly>=5.0
 numpy
 pandas

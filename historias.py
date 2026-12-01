@@ -60,7 +60,7 @@ def _modelo(maximizar: bool, c, A, sentidos, b) -> dict[str, Any]:
 
 
 HISTORIAS = {
-    "🥖 La panadería del barrio": Historia(
+    "La panadería del barrio": Historia(
         titulo="La panadería del barrio",
         situacion=(
             "Una panadería hornea pan francés y pan integral por tandas. Cada tanda de pan francés deja una "
@@ -83,7 +83,7 @@ HISTORIAS = {
         ),
         problema=_modelo(True, [50, 80], [[2, 1], [1, 3], [0, 1]], ["<=", "<=", "<="], [100, 90, 40]),
     ),
-    "🐶 El alimento para mascotas": Historia(
+    "El alimento para mascotas": Historia(
         titulo="El alimento para mascotas",
         situacion=(
             "Una tienda prepara su propio concentrado para perros mezclando maíz y soya. El maíz cuesta 2 mil pesos "
@@ -106,7 +106,7 @@ HISTORIAS = {
         ),
         problema=_modelo(False, [2, 3], [[1, 3], [4, 2], [1, 0]], [">=", ">=", "<="], [9, 16, 5]),
     ),
-    "🌱 El abono del vivero": Historia(
+    "El abono del vivero": Historia(
         titulo="El abono del vivero",
         situacion=(
             "Un vivero prepara abono mezclando dos compuestos, A y B. El compuesto A cuesta 4 mil pesos por litro y "
@@ -129,7 +129,7 @@ HISTORIAS = {
         ),
         problema=_modelo(False, [4, 1], [[3, 1], [4, 3], [1, 2]], ["=", ">=", "<="], [3, 6, 4]),
     ),
-    "🪑 El taller de muebles": Historia(
+    "El taller de muebles": Historia(
         titulo="El taller de muebles",
         situacion=(
             "Un taller fabrica mesas, sillas y estanterías. Cada mesa deja 3 cientos de miles de pesos de ganancia, "

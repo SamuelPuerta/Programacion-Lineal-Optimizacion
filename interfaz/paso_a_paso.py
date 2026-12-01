@@ -7,8 +7,8 @@ import streamlit as st
 
 from forma_estandar import ARTIFICIAL, EXCESO, HOLGURA, FormaEstandar
 from interfaz import prueba
-from interfaz.componentes import (barra_progreso, html, leyenda_visual, lista_operaciones, muestra_color,
-                                  tabla_simple, tablero_html, tarjeta)
+from interfaz.componentes import (barra_progreso, cuadricula_tarjetas, html, leyenda_visual, lista_operaciones,
+                                  muestra_color, tabla_simple, tablero_html, tarjeta, tarjeta_html)
 from interfaz.notacion import (SIMBOLO_LATEX, chip_variable, html_fraccion, html_valor, latex_expresion,
                                latex_matriz, latex_valor, latex_vector_columna, latex_vector_fila,
                                nombre_latex, nombre_unicode)
@@ -134,11 +134,11 @@ def iteraciones(forma: FormaEstandar, res: dict[str, Any], clave: str) -> None:
     total = len(pasos)
     etiquetas = _etiquetas(res)
     es_revisado = "B_inv" in pasos[0]
-    with st.expander("📖 ¿Cómo leer cada iteración?"):
+    with st.expander("¿Cómo leer cada iteración?"):
         st.markdown(_GUIA_REVISADO if es_revisado else _GUIA_GRAN_M, unsafe_allow_html=True)
     html(_leyenda_resaltados(es_revisado) + _leyenda_tipos())
 
-    modo_prueba = st.toggle("🎯 Modo Pon a prueba: decida usted qué entra y qué sale", key=f"prueba_{clave}")
+    modo_prueba = st.toggle("🧪 Modo Pon a prueba: decida usted qué entra y qué sale", key=f"prueba_{clave}")
     with st.expander("¿De qué se trata el modo Pon a prueba?"):
         st.markdown(prueba.EXPLICACION)
     if modo_prueba:
@@ -166,24 +166,37 @@ def iteraciones(forma: FormaEstandar, res: dict[str, Any], clave: str) -> None:
     k = st.session_state[clave_k]
     barra_progreso(total, k, etiquetas)
     st.markdown(f"#### {_titulo_paso(res, k)}")
-    if modo_prueba and not _pregunta_resuelta(forma, res, clave, k):
+    marcas = prueba.marcas(clave, k) if modo_prueba else (None, None)
+    if modo_prueba and not _pregunta_resuelta(forma, res, clave, k, marcas):
         return
-    _mostrar_paso(forma, res, k)
+    _mostrar_paso(forma, res, k, *marcas)
 
 
 # ---------------------------------------------------------------- modo Pon a prueba
 
 def _marcador_prueba(clave: str, total: int) -> None:
-    aciertos, intentos = prueba.puntaje(clave)
+    """Insignias de aciertos, racha actual y mejor racha, con el botón para reiniciar."""
+    aciertos, intentos, racha, mejor = prueba.puntaje(clave)
     izquierda, derecha = st.columns([3, 1], vertical_alignment="center")
-    izquierda.markdown(f"**Aciertos: {aciertos} de {intentos}**" if intentos else
-                       "**Aciertos: 0.** Responda la primera pregunta para empezar.")
+    with izquierda:
+        if intentos:
+            clase_racha = "insignia racha-activa" if racha else "insignia"
+            html(f'<div class="insignias"><span class="insignia">Aciertos <b>{aciertos} de {intentos}</b></span>'
+                 f'<span class="{clase_racha}">Racha <b>{racha}</b></span>'
+                 f'<span class="insignia">Mejor racha <b>{mejor}</b></span></div>')
+        else:
+            html('<div class="insignias"><span class="insignia">Aciertos <b>0</b></span>'
+                 '<span class="leyenda">Responda la primera pregunta para empezar.</span></div>')
     derecha.button("Reiniciar prueba", key=f"pq_reinicio_{clave}", on_click=prueba.reiniciar,
                    args=(clave, total), width="stretch")
 
 
-def _pregunta_resuelta(forma: FormaEstandar, res: dict[str, Any], clave: str, k: int) -> bool:
-    """Muestra la pregunta pendiente de la iteración k. Devuelve True si ya se puede revelar todo."""
+def _pregunta_resuelta(forma: FormaEstandar, res: dict[str, Any], clave: str, k: int, marcas) -> bool:
+    """Muestra la pregunta pendiente de la iteración k. Devuelve True si ya se puede revelar todo.
+
+    `marcas` es (columna elegida, fila elegida): lo que el estudiante ya eligió se marca en el
+    tablero con borde verde y ✓ (acierto) o fondo rojo suave y ✗ (error).
+    """
     paso = res["steps"][k]
     datos = prueba.estado(clave, k)
     prueba.mostrar_evaluacion(datos["entra"])
@@ -195,13 +208,13 @@ def _pregunta_resuelta(forma: FormaEstandar, res: dict[str, Any], clave: str, k:
     eligiendo_entrada = datos["etapa"] == prueba.ELIGE_ENTRA
     if es_revisado:
         _revisado_resumen(res, paso)
-        _revisado_costos(forma, res, paso, revelar=not eligiendo_entrada)
+        _revisado_costos(forma, res, paso, revelar=not eligiendo_entrada, columna_elegida=marcas[0])
         if not eligiendo_entrada:
             nombre = nombre_latex(res["names"][paso["enter"]])
             st.latex(f"y = B^{{-1}}a_{{{nombre}}} = {latex_vector_columna(paso['columna'])}")
     else:
         parcial = {**paso, "leave": None, "ratios": None, "enter": None if eligiendo_entrada else paso["enter"]}
-        html(tablero_html(res, parcial))
+        html(tablero_html(res, parcial, columna_elegida=marcas[0]))
 
     if eligiendo_entrada:
         pregunta, opciones = "¿Qué variable entra a la base?", prueba.opciones_entrada(res, paso)
@@ -238,67 +251,79 @@ def _punto_actual(res: dict[str, Any], paso: dict[str, Any]) -> str:
     x1, x2 = valores.get(0, 0), valores.get(1, 0)
     fuera = any(valores.get(j, 0) > 0 for j in res["art"])
     nota = " Todavía está fuera de la región factible porque quedan artificiales positivas." if fuera else ""
-    return (f'<p class="leyenda">📍 Esta solución básica es el punto (x₁, x₂) = ({html_fraccion(x1)}, '
+    return (f'<p class="leyenda">Esta solución básica es el punto (x₁, x₂) = ({html_fraccion(x1)}, '
             f'{html_fraccion(x2)}).{nota} En la pestaña <b>Método gráfico</b> se ve el recorrido completo.</p>')
 
 
-def _mostrar_paso(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
+def _mostrar_paso(forma: FormaEstandar, res: dict[str, Any], k: int, columna_elegida=None,
+                  fila_elegida=None) -> None:
+    """Dibuja la iteración k dentro de un contenedor propio.
+
+    La key cambia con cada iteración, así que Streamlit crea el contenedor de
+    nuevo y la animación de entrada (fadeSlideIn, en estilos.py) se repite al
+    pulsar Anterior o Siguiente.
+    """
     paso = res["steps"][k]
-    html(_punto_actual(res, paso))
-    if "B_inv" in paso:
-        _paso_revisado(forma, res, k)
-    else:
-        _paso_gran_m(res, paso)
+    es_revisado = "B_inv" in paso
+    with st.container(key=f"anim_paso_{'r' if es_revisado else 'g'}_{k}"):
+        html(_punto_actual(res, paso))
+        if es_revisado:
+            _paso_revisado(forma, res, k, columna_elegida, fila_elegida)
+        else:
+            _paso_gran_m(res, paso, columna_elegida, fila_elegida)
 
 
 # ---------------------------------------------------------------- Gran M
 
-def _paso_gran_m(res: dict[str, Any], paso: dict[str, Any]) -> None:
-    html(tablero_html(res, paso))
-    columna = None if paso["enter"] is None else [fila[paso["enter"]] for fila in paso["T"]]
-    _decisiones(res, paso, columna, paso["rhs"])
+def _paso_gran_m(res: dict[str, Any], paso: dict[str, Any], columna_elegida=None, fila_elegida=None) -> None:
+    html(tablero_html(res, paso, columna_elegida, fila_elegida))
+    if paso["enter"] is None:
+        _cierre(res, paso, paso["rhs"])
+        return
+    columna = [fila[paso["enter"]] for fila in paso["T"]]
+    tarjetas = _tarjetas_decision(res, paso, columna, paso["rhs"], fila_elegida)
     if paso.get("operaciones"):
-        tarjeta("pivote", "Operaciones de fila para el siguiente tablero",
-                "<p>Se divide la fila del pivote para volverlo 1 y se anulan los demás valores de su columna:</p>"
-                + lista_operaciones(paso["operaciones"]), numero=4)
+        tarjetas.append(tarjeta_html(
+            "filas", "Operaciones de fila para el siguiente tablero",
+            "<p>Se divide la fila del pivote para volverlo 1 y se anulan los demás valores de su columna:</p>"
+            + lista_operaciones(paso["operaciones"]), numero=4))
+    cuadricula_tarjetas(tarjetas)
 
 
-def _decisiones(res: dict[str, Any], paso: dict[str, Any], columna, lados_derechos) -> None:
-    """Tarjetas ①②③: quién entra, prueba de la razón mínima y quién sale."""
+def _tarjetas_decision(res: dict[str, Any], paso: dict[str, Any], columna, lados_derechos,
+                       fila_elegida=None) -> list[str]:
+    """Tarjetas ①②③: quién entra (azul), prueba de la razón mínima (ámbar) y quién sale (naranja)."""
     nombres, tipos = res["names"], res["kinds"]
     entra, sale = paso["enter"], paso["leave"]
-
-    if entra is None:
-        _cierre(res, paso, lados_derechos)
-        return
-
     negativos = [j for j, d in enumerate(paso["d"]) if d < 0]
     chips = " ".join(f'{chip_variable(nombres[j], tipos[j], marcado=j == entra)} {html_valor(paso["d"][j])}'
                      for j in negativos)
-    uno, dos, tres = st.columns(3)
-    with uno:
-        tarjeta("entra", f"Entra {nombre_unicode(nombres[entra])}",
-                f"<p>Costos reducidos negativos (aún se puede mejorar Z): {chips}</p>"
-                f"<p>{paso['motivo_entrada']}</p>", numero=1)
-    with dos:
-        filas = []
-        for i, razon in enumerate(paso["ratios"]):
-            basica = chip_variable(nombres[paso["basis"][i]], tipos[paso["basis"][i]])
-            cuenta = ("no participa (coef. ≤ 0)" if razon is None else
-                      f"{html_fraccion(lados_derechos[i])} ÷ {html_fraccion(columna[i])} = <b>{html_fraccion(razon)}</b>")
-            filas.append([basica, cuenta])
-        tarjeta("sale", "Prueba de la razón mínima",
-                tabla_simple(["Básica", "LD ÷ coeficiente"], filas, resaltar_fila=sale, numerica=True), numero=2)
-    with tres:
-        if sale is None:
-            tarjeta("alerta", "Sin razón mínima: no acotado", f"<p>{paso['motivo_salida']}</p>", numero=3)
-        else:
-            sale_nombre = nombres[paso["basis"][sale]]
-            tarjeta("sale", f"Sale {nombre_unicode(sale_nombre)} · pivote {html_fraccion(paso['pivot'])}",
-                    f"<p>Tiene la menor razón: es la primera básica que llega a 0 cuando "
-                    f"{nombre_unicode(nombres[entra])} crece. Más allá de ese valor se volvería negativa.</p>"
-                    + ("<p><b>Empate en la razón mínima:</b> la próxima solución será degenerada.</p>"
-                       if "empate" in paso["motivo_salida"] else ""), numero=3)
+    tarjetas = [tarjeta_html("entra", f"Entra {nombre_unicode(nombres[entra])}",
+                             f"<p>Costos reducidos negativos (aún se puede mejorar Z): {chips}</p>"
+                             f"<p>{paso['motivo_entrada']}</p>", numero=1)]
+
+    filas = []
+    for i, razon in enumerate(paso["ratios"]):
+        basica = chip_variable(nombres[paso["basis"][i]], tipos[paso["basis"][i]])
+        cuenta = ("no participa (coef. ≤ 0)" if razon is None else
+                  f"{html_fraccion(lados_derechos[i])} ÷ {html_fraccion(columna[i])} = <b>{html_fraccion(razon)}</b>")
+        filas.append([basica, cuenta])
+    tarjetas.append(tarjeta_html("razon", "Prueba de la razón mínima",
+                                 tabla_simple(["Básica", "LD ÷ coeficiente"], filas, resaltar_fila=sale,
+                                              numerica=True, fila_elegida=fila_elegida), numero=2))
+
+    if sale is None:
+        tarjetas.append(tarjeta_html("alerta", "Sin razón mínima: no acotado",
+                                     f"<p>{paso['motivo_salida']}</p>", numero=3))
+    else:
+        sale_nombre = nombres[paso["basis"][sale]]
+        tarjetas.append(tarjeta_html(
+            "pivote", f"Sale {nombre_unicode(sale_nombre)} · pivote {html_fraccion(paso['pivot'])}",
+            f"<p>Tiene la menor razón: es la primera básica que llega a 0 cuando "
+            f"{nombre_unicode(nombres[entra])} crece. Más allá de ese valor se volvería negativa.</p>"
+            + ("<p><b>Empate en la razón mínima:</b> la próxima solución será degenerada.</p>"
+               if "empate" in paso["motivo_salida"] else ""), numero=3))
+    return tarjetas
 
 
 def _cierre(res: dict[str, Any], paso: dict[str, Any], valores: list) -> None:
@@ -337,50 +362,62 @@ def _revisado_resumen(res: dict[str, Any], paso: dict[str, Any]) -> None:
         st.latex(f"Z' = c_B\\, x_B = {latex_valor(paso['z'])}")
 
 
-def _revisado_costos(forma: FormaEstandar, res: dict[str, Any], paso: dict[str, Any], revelar: bool) -> None:
+def _revisado_costos(forma: FormaEstandar, res: dict[str, Any], paso: dict[str, Any], revelar: bool,
+                     columna_elegida=None) -> None:
     """Tarjeta 1: costos reducidos de las no básicas; con `revelar` se marca la que entra y por qué."""
     nombres, tipos = res["names"], res["kinds"]
     entra = paso["enter"] if revelar else None
     no_basicas = [j for j in range(len(nombres)) if j not in paso["basis"]]
+    fila_elegida = None
+    if columna_elegida and columna_elegida[0] in no_basicas:
+        fila_elegida = (no_basicas.index(columna_elegida[0]), columna_elegida[1])
     filas = [[chip_variable(nombres[j], tipos[j], marcado=j == entra), html_valor(forma.costos[j]),
               html_valor(paso["d"][j] + forma.costos[j]), f"<b>{html_valor(paso['d'][j])}</b>"] for j in no_basicas]
     fila_entra = no_basicas.index(entra) if entra is not None else None
     tarjeta("entra", "Costos reducidos de las no básicas: z<sub>j</sub> − c<sub>j</sub> = π·a<sub>j</sub> − c<sub>j</sub>",
             tabla_simple(["Variable", "c<sub>j</sub>", "π·a<sub>j</sub>", "z<sub>j</sub> − c<sub>j</sub>"], filas,
-                         resaltar_fila=fila_entra, clase_resaltado="fila-entra", numerica=True)
+                         resaltar_fila=fila_entra, clase_resaltado="fila-entra", numerica=True,
+                         fila_elegida=fila_elegida)
             + (f"<p>{paso['motivo_entrada']}</p>" if revelar else ""), numero=1)
 
 
-def _paso_revisado(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
+def _paso_revisado(forma: FormaEstandar, res: dict[str, Any], k: int, columna_elegida=None,
+                   fila_elegida=None) -> None:
+    """Iteración del revisado: resumen de B⁻¹ y luego las tarjetas en 2x2 (con sus fórmulas al lado)."""
     paso = res["steps"][k]
     nombres, tipos = res["names"], res["kinds"]
     base = paso["basis"]
     _revisado_resumen(res, paso)
-    _revisado_costos(forma, res, paso, revelar=True)
-
     entra, sale = paso["enter"], paso["leave"]
     if entra is None:
+        _revisado_costos(forma, res, paso, revelar=True, columna_elegida=columna_elegida)
         _cierre(res, paso, paso["xB"])
         return
 
-    dos, tres = st.columns(2)
-    with dos:
+    costos, razon = st.columns(2)
+    with costos:
+        _revisado_costos(forma, res, paso, revelar=True, columna_elegida=columna_elegida)
+    with razon:
         st.latex(f"y = B^{{-1}}a_{{{nombre_latex(nombres[entra])}}} = {latex_vector_columna(paso['columna'])}")
         filas = []
-        for i, razon in enumerate(paso["ratios"]):
-            cuenta = ("no participa (y ≤ 0)" if razon is None else
-                      f"{html_fraccion(paso['xB'][i])} ÷ {html_fraccion(paso['columna'][i])} = <b>{html_fraccion(razon)}</b>")
+        for i, valor in enumerate(paso["ratios"]):
+            cuenta = ("no participa (y ≤ 0)" if valor is None else
+                      f"{html_fraccion(paso['xB'][i])} ÷ {html_fraccion(paso['columna'][i])} = <b>{html_fraccion(valor)}</b>")
             filas.append([chip_variable(nombres[base[i]], tipos[base[i]]), cuenta])
-        tarjeta("sale", "Prueba de la razón mínima con x<sub>B</sub> ÷ y",
-                tabla_simple(["Básica", "x<sub>B</sub> ÷ y"], filas, resaltar_fila=sale, numerica=True), numero=2)
-    with tres:
+        tarjeta("razon", "Prueba de la razón mínima con x<sub>B</sub> ÷ y",
+                tabla_simple(["Básica", "x<sub>B</sub> ÷ y"], filas, resaltar_fila=sale, numerica=True,
+                             fila_elegida=fila_elegida), numero=2)
+
+    salida, actualizacion = st.columns(2)
+    with salida:
         if sale is None:
             tarjeta("alerta", "Sin razón mínima: no acotado", f"<p>{paso['motivo_salida']}</p>", numero=3)
             return
-        siguiente = res["steps"][k + 1]["B_inv"]
         tarjeta("pivote", f"Sale {nombre_unicode(nombres[base[sale]])} · pivote {html_fraccion(paso['pivot'])}",
                 "<p>B⁻¹ se actualiza con la matriz elemental E: es la identidad con la columna del pivote "
                 "cambiada por −y<sub>i</sub>/y<sub>r</sub> (y 1/y<sub>r</sub> en el pivote).</p>", numero=3)
+    with actualizacion:
+        siguiente = res["steps"][k + 1]["B_inv"]
         st.latex(f"E = {latex_matriz(paso['eta'])}")
         st.latex(f"B^{{-1}}_{{\\text{{nueva}}}} = E\\,B^{{-1}} = {latex_matriz(siguiente)}")
 

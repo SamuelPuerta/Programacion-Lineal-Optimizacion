@@ -91,7 +91,7 @@ def _aprox(valor: Fraction) -> str:
 def metodo_grafico(p: Problema, res: dict[str, Any]) -> None:
     fig, info = grafico(p, res, recorrido=True)
     if fig is None:
-        st.info(info["mensaje"] + " Use las pestañas de paso a paso y sensibilidad.", icon="📐")
+        st.info(info["mensaje"] + " Use las pestañas de paso a paso y sensibilidad.")
         return
     if info["mensaje"]:
         st.warning(info["mensaje"])
@@ -262,13 +262,49 @@ def exportar(p: Problema, res: dict[str, Any], sens: Optional[dict[str, Any]]) -
     izquierda, derecha = st.columns(2)
     with izquierda:
         st.download_button(f"Descargar paso a paso en PDF ({res['metodo']})", pdf_bytes(texto(p, res, sens)),
-                           "paso_a_paso.pdf", "application/pdf", width="stretch", icon="📄")
+                           "paso_a_paso.pdf", "application/pdf", width="stretch")
     with derecha:
         st.download_button("Guardar el problema (JSON)", json.dumps(p.to_dict(), indent=1), "problema.json",
-                           "application/json", width="stretch", icon="💾")
+                           "application/json", width="stretch")
 
 
 # ---------------------------------------------------------------- ejemplos con historia
+
+def caso_cabecera(titulo: str, subtitulo: str) -> None:
+    """Encabezado del reto de historia con aspecto de caso de estudio."""
+    html(f'<div class="caso-cabecera"><span class="caso-etiqueta">Caso de estudio</span>'
+         f'<span class="caso-titulo">{escape(titulo)}</span><span class="sub">{escape(subtitulo)}</span></div>')
+
+
+def reto_progreso(elegidas: int, total: int, modelo_escrito: bool, revision: Optional[Revision]) -> None:
+    """Pasos del reto y barra de avance antes de desbloquear la solución.
+
+    El avance promedia tres partes: variables definidas, modelo escrito y
+    puntos correctos de la última comprobación.
+    """
+    if revision is None:
+        correctos, revisados = 0, 0
+    else:
+        niveles = [nivel for nivel, _ in revision.observaciones if nivel in (OK, ERROR)]
+        correctos, revisados = niveles.count(OK), len(niveles)
+    partes = [elegidas / total if total else 0, 1.0 if modelo_escrito else 0.0,
+              correctos / revisados if revisados else 0.0]
+    porcentaje = round(100 * sum(partes) / len(partes))
+
+    def paso(titulo: str, detalle: str, avance: float) -> str:
+        estado = "hecho" if avance >= 1 else ("parcial" if avance > 0 else "")
+        marca = "✓ " if avance >= 1 else ""
+        return f'<div class="reto-paso {estado}"><b>{marca}{titulo}</b>{detalle}</div>'
+
+    comprobacion = "Pendiente" if revision is None else f"{correctos} de {revisados} puntos bien"
+    html('<div class="reto-pasos">'
+         + paso("1 · Variables", f"{elegidas} de {total} definidas", partes[0])
+         + paso("2 · Modelo", "Objetivo y restricciones escritos" if modelo_escrito else "Falta escribirlo", partes[1])
+         + paso("3 · Comprobación", comprobacion, partes[2])
+         + f'</div><div class="reto-barra"><span style="width:{porcentaje}%"></span></div>'
+         + f'<p class="reto-pie">Avance del reto: <b>{porcentaje}%</b>. La solución se desbloquea cuando el '
+           'planteamiento sea correcto.</p>')
+
 
 def historia_narracion(historia: Historia) -> None:
     html(f'<div class="historia">{escape(historia.situacion)}</div>')
@@ -287,7 +323,7 @@ def reto_instrucciones(historia: Historia, n: int, version: int) -> None:
                                               placeholder="Elija qué representa", key=f"sig_{version}_{j}")
     html("<p><b>Paso 2 · ¿Qué se busca y qué lo limita?</b> En el recuadro <i>Problema</i> de abajo, escriba "
          "si se maximiza o se minimiza, la función objetivo y una restricción por cada condición del enunciado. "
-         "Cuando termine, pulse <i>✅ Comprobar y resolver</i>, debajo del recuadro.</p>")
+         "Cuando termine, pulse <i>Comprobar y resolver</i>, debajo del recuadro.</p>")
 
 
 def reto_revision(revision: Optional[Revision]) -> None:
@@ -296,7 +332,7 @@ def reto_revision(revision: Optional[Revision]) -> None:
         return
     malas = sum(nivel == ERROR for nivel, _ in revision.observaciones)
     st.warning(f"Su planteamiento tiene {malas} {'punto' if malas == 1 else 'puntos'} por revisar. "
-               "Lea las pistas, corrija y vuelva a comprobar.", icon="🧐")
+               "Lea las pistas, corrija y vuelva a comprobar.")
     items = []
     for nivel, mensaje in revision.observaciones:
         clase, simbolo = _ESTILO_REVISION.get(nivel, ("rev-nota", "ℹ"))
@@ -310,16 +346,16 @@ _ESTILO_REVISION = {OK: ("rev-ok", "✔"), ERROR: ("rev-mal", "✘")}
 def reto_cierre(historia: Historia, resuelto: bool, intento: Optional[str]) -> None:
     """Después del reto: felicitación o comparación con el intento, y el planteamiento explicado."""
     if resuelto:
-        st.success("¡Planteamiento correcto! El modelo quedó cargado y abajo está la solución.", icon="🎉")
+        st.success("¡Planteamiento correcto! El modelo quedó cargado y abajo está la solución.", icon="✅")
     else:
-        st.info("Este es el planteamiento de la historia. Compárelo con su intento para ver qué cambió.", icon="💡")
+        st.info("Este es el planteamiento de la historia. Compárelo con su intento para ver qué cambió.")
         if intento:
             suyo, correcto = st.columns(2)
             suyo.markdown("**Su intento**")
             suyo.code(intento, language=None)
             correcto.markdown("**Planteamiento correcto**")
             correcto.code(a_texto(historia.problema), language=None)
-    with st.expander("🧩 Cómo se pasa del enunciado al modelo", expanded=not resuelto):
+    with st.expander("Cómo se pasa del enunciado al modelo", expanded=not resuelto):
         _explicacion_planteamiento(historia)
 
 
