@@ -21,6 +21,37 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+## Cómo se usa
+
+1. **Escriba el problema** en el cuadro de texto y pulse *Interpretar y resolver*,
+   o edítelo en la tabla (ahí se agregan o quitan variables y restricciones).
+   Una restricción por línea, o separadas por `;`:
+
+   ```
+   max Z = 50x1 + 80x2
+   2x1 + x2 <= 100
+   x1 + 3x2 <= 90
+   x2 <= 40
+   ```
+
+   Se aceptan `<=`, `>=`, `=`, `≤`, `≥`, fracciones (`2/5`), decimales con punto
+   o coma y las palabras "s.a." o "sujeto a". La no negatividad se asume.
+2. **Revise la interpretación** (el modelo se muestra como en un libro) y elija
+   el **método** (Gran M o simplex revisado) y el **modo** (solución directa o
+   paso a paso).
+3. **Recorra las pestañas:**
+   - *Paso a paso:* forma estándar explicada y un navegador de iteraciones
+     (anterior / siguiente). En cada una se resaltan la columna que entra, la
+     fila que sale y el pivote, con tarjetas que justifican cada decisión y las
+     operaciones de fila. En el revisado se ven B⁻¹, x_B, π, la columna B⁻¹a_e
+     y la matriz E.
+   - *Método gráfico*, *Sensibilidad* (con un simulador de cambios en el lado
+     derecho), *Comparar métodos* y *Exportar* (PDF y JSON).
+
+La interfaz usa un tema claro fijo (`.streamlit/config.toml`) con colores de
+contraste WCAG AA; los resaltados llevan además una etiqueta (↓ entra,
+← sale) para no depender solo del color.
+
 ## Pruebas
 
 ```
@@ -31,7 +62,9 @@ python -m pytest -q tests
 
 | Archivo               | Función                                                        |
 | --------------------- | -------------------------------------------------------------- |
-| `app.py`              | Interfaz (solo renderiza)                                      |
+| `app.py`              | Página principal: organiza la entrada, el resultado y las pestañas |
+| `interfaz/`           | Estilos, notación (fracciones, LaTeX), componentes y secciones |
+| `entrada_texto.py`    | Lee un problema escrito como texto (y lo vuelve a escribir)    |
 | `modelo.py`           | Problema, validación de entrada, JSON                          |
 | `forma_estandar.py`   | Holguras, excesos, artificiales y conversión Min → Max         |
 | `reglas.py`           | Reglas de entrada/salida y su justificación (ambos métodos)    |
