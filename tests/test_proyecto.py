@@ -147,3 +147,42 @@ def test_ui():
         if nm.startswith("7"): assert any("degenerada" in m for m in msgs)
     at.number_input(key="n").set_value(3).run(); assert not at.exception   # agregar variable sin reiniciar
     at.number_input(key="m").set_value(2).run(); assert not at.exception   # quitar restricción
+
+
+# ---------------- simplex revisado y comparación ----------------
+from simplex_revisado import resolver_revisado
+from comparacion import comparar
+
+
+@pytest.mark.parametrize("i", range(1, 8))
+def test_revisado_igual_a_gran_m(i):
+    pr = P(i); gm, rv = resolver(pr), resolver_revisado(pr)
+    for k in ("status", "x", "Z", "multiple", "alt", "degenerate", "holguras"):
+        assert gm[k] == rv[k], k
+    assert sensibilidad(pr, gm) == sensibilidad(pr, rv)
+    assert comparar(pr, gm, rv)["mismo_camino"]
+
+
+def test_revisado_pasos_matriciales():
+    pr = P(2); r = resolver_revisado(pr); m = pr.m
+    inicial = r["steps"][0]
+    assert inicial["B_inv"] == [[F(int(i == j)) for j in range(m)] for i in range(m)]
+    for paso in r["steps"][:-1]:
+        assert paso["enter"] is not None and paso["leave"] is not None and len(paso["eta"]) == m
+        assert paso["columna"][paso["leave"]] == paso["pivot"]
+
+
+def test_revisado_aleatorios_vs_scipy():
+    rng = random.Random(11)
+    for _ in range(200):
+        mx, c, A, s, b = _rand(rng)
+        pr, _ = construir(mx, c, A, s, b)
+        gm, rv = resolver(pr), resolver_revisado(pr)
+        assert gm["status"] == rv["status"] and gm["Z"] == rv["Z"], (mx, c, A, s, b)
+        assert comparar(pr, gm, rv)["mismo_camino"]
+
+
+def test_operaciones_de_fila():
+    r = resolver(P(1)); ops = r["steps"][0]["operaciones"]
+    assert ops[0] == "R2 ← R2 / 3" and any(o.startswith("Fila Z") for o in ops)
+    assert "Gran M" not in r["estandar"][1]      # sin artificiales no se habla de Gran M
