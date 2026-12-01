@@ -269,3 +269,45 @@ def test_recorrido_igual_en_ambos_metodos_y_en_la_grafica(i):
     pasos = fig.layout.sliders[0].steps
     assert pasos[-1].label == "Recorrido" and all(pasos[-1].args[0]["visible"][-1:])
     assert fig.to_json()
+
+
+# ---------------- modo Pon a prueba ----------------
+from interfaz import prueba
+
+
+def test_prueba_evalua_la_entrada():
+    r = resolver(P(1)); paso = r["steps"][0]
+    assert prueba.evaluar_entrada(r, paso, "x₂").nivel == "correcta"
+    assert prueba.evaluar_entrada(r, paso, "x₁").nivel == "incorrecta"          # mejora, pero menos
+    assert prueba.evaluar_entrada(r, paso, prueba.NINGUNA_ENTRA).nivel == "incorrecta"
+    assert prueba.evaluar_entrada(r, r["steps"][-1], prueba.NINGUNA_ENTRA).nivel == "correcta"
+    r5 = resolver(P(5))                                                         # x1 y x2 empatan en -1
+    assert prueba.evaluar_entrada(r5, r5["steps"][0], "x₂").nivel == "empate"
+
+
+def test_prueba_evalua_la_salida():
+    r = resolver(P(1)); paso = r["steps"][0]                                    # sale s2 (razón 30)
+    assert prueba.evaluar_salida(r, paso, "s₂").nivel == "correcta"
+    assert prueba.evaluar_salida(r, paso, "s₁").nivel == "incorrecta"
+    r5 = resolver(P(5)); ultimo = r5["steps"][-1]                               # no acotado
+    assert prueba.evaluar_salida(r5, ultimo, prueba.NINGUNA_SALE).nivel == "correcta"
+    assert prueba.evaluar_salida(r5, ultimo, "x₁").nivel == "incorrecta"
+
+
+@pytest.mark.parametrize("metodo", ["Gran M (tablero)", "Simplex revisado"])
+def test_ui_modo_pon_a_prueba(metodo):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(os.path.join(os.path.dirname(__file__), "..", "app.py"), default_timeout=60).run()
+    at.radio(key="metodo").set_value(metodo).run()
+    at.radio(key="modo_sol").set_value("Paso a paso").run()
+    [t for t in at.toggle if t.key.startswith("prueba_")][0].set_value(True).run()
+    assert not at.exception
+    pregunta = [r for r in at.radio if r.key and r.key.startswith("pq_opcion_")][0]
+    pregunta.set_value("x₂").run()
+    [b for b in at.button if b.key.startswith("pq_comprobar_")][0].click().run()
+    assert not at.exception and any("Correcto" in s.value for s in at.success)
+    salida = [r for r in at.radio if r.key and r.key.startswith("pq_opcion_")][0]
+    salida.set_value("s₁").run()
+    [b for b in at.button if b.key.startswith("pq_comprobar_")][0].click().run()
+    assert not at.exception and any("razón" in e.value for e in at.error)
+    assert any("Aciertos: 1 de 2" in m.value for m in at.markdown)

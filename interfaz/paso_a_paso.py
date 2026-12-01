@@ -6,6 +6,7 @@ from typing import Any
 import streamlit as st
 
 from forma_estandar import ARTIFICIAL, EXCESO, HOLGURA, FormaEstandar
+from interfaz import prueba
 from interfaz.componentes import (barra_progreso, html, leyenda_visual, lista_operaciones, muestra_color,
                                   tabla_simple, tablero_html, tarjeta)
 from interfaz.notacion import (SIMBOLO_LATEX, chip_variable, html_fraccion, html_valor, latex_expresion,
@@ -136,9 +137,16 @@ def iteraciones(forma: FormaEstandar, res: dict[str, Any], clave: str) -> None:
     with st.expander("📖 ¿Cómo leer cada iteración?"):
         st.markdown(_GUIA_REVISADO if es_revisado else _GUIA_GRAN_M, unsafe_allow_html=True)
     html(_leyenda_resaltados(es_revisado) + _leyenda_tipos())
-    ver_todas = st.toggle("Mostrar todas las iteraciones seguidas", key=f"todas_{clave}")
 
-    if ver_todas:
+    modo_prueba = st.toggle("🎯 Modo Pon a prueba: decida usted qué entra y qué sale", key=f"prueba_{clave}")
+    with st.expander("¿De qué se trata el modo Pon a prueba?"):
+        st.markdown(prueba.EXPLICACION)
+    if modo_prueba:
+        _marcador_prueba(clave, total)
+    ver_todas = st.toggle("Mostrar todas las iteraciones seguidas", key=f"todas_{clave}", disabled=modo_prueba,
+                          help="No disponible en el modo Pon a prueba, que va iteración por iteración.")
+
+    if ver_todas and not modo_prueba:
         for k in range(total):
             st.markdown(f"#### {_titulo_paso(res, k)}")
             _mostrar_paso(forma, res, k)
@@ -158,7 +166,60 @@ def iteraciones(forma: FormaEstandar, res: dict[str, Any], clave: str) -> None:
     k = st.session_state[clave_k]
     barra_progreso(total, k, etiquetas)
     st.markdown(f"#### {_titulo_paso(res, k)}")
+    if modo_prueba and not _pregunta_resuelta(forma, res, clave, k):
+        return
     _mostrar_paso(forma, res, k)
+
+
+# ---------------------------------------------------------------- modo Pon a prueba
+
+def _marcador_prueba(clave: str, total: int) -> None:
+    aciertos, intentos = prueba.puntaje(clave)
+    izquierda, derecha = st.columns([3, 1], vertical_alignment="center")
+    izquierda.markdown(f"**Aciertos: {aciertos} de {intentos}**" if intentos else
+                       "**Aciertos: 0.** Responda la primera pregunta para empezar.")
+    derecha.button("Reiniciar prueba", key=f"pq_reinicio_{clave}", on_click=prueba.reiniciar,
+                   args=(clave, total), width="stretch")
+
+
+def _pregunta_resuelta(forma: FormaEstandar, res: dict[str, Any], clave: str, k: int) -> bool:
+    """Muestra la pregunta pendiente de la iteración k. Devuelve True si ya se puede revelar todo."""
+    paso = res["steps"][k]
+    datos = prueba.estado(clave, k)
+    prueba.mostrar_evaluacion(datos["entra"])
+    prueba.mostrar_evaluacion(datos["sale"])
+    if datos["etapa"] == prueba.REVELADO:
+        return True
+
+    es_revisado = "B_inv" in paso
+    eligiendo_entrada = datos["etapa"] == prueba.ELIGE_ENTRA
+    if es_revisado:
+        _revisado_resumen(res, paso)
+        _revisado_costos(forma, res, paso, revelar=not eligiendo_entrada)
+        if not eligiendo_entrada:
+            nombre = nombre_latex(res["names"][paso["enter"]])
+            st.latex(f"y = B^{{-1}}a_{{{nombre}}} = {latex_vector_columna(paso['columna'])}")
+    else:
+        parcial = {**paso, "leave": None, "ratios": None, "enter": None if eligiendo_entrada else paso["enter"]}
+        html(tablero_html(res, parcial))
+
+    if eligiendo_entrada:
+        pregunta, opciones = "¿Qué variable entra a la base?", prueba.opciones_entrada(res, paso)
+        pista = "Pista: busque el costo reducido z<sub>j</sub> − c<sub>j</sub> más negativo."
+    else:
+        pregunta, opciones = "¿Qué variable sale de la base?", prueba.opciones_salida(res, paso)
+        pista = ("Pista: divida cada " + ("x<sub>B</sub> entre y" if es_revisado else "lado derecho entre el número "
+                 "de la columna azul") + ", solo donde ese número sea positivo, y busque la menor razón.")
+    html(f'<p class="leyenda">{pista}</p>')
+    widget = f"pq_opcion_{clave}_{k}_{datos['etapa']}"
+    st.radio(pregunta, opciones, index=None, key=widget, horizontal=True)
+    comprobar, ver = st.columns([1, 1])
+    comprobar.button("Comprobar", type="primary", key=f"pq_comprobar_{clave}_{k}_{datos['etapa']}",
+                     on_click=prueba.comprobar, args=(clave, k, res, widget, datos["etapa"]),
+                     disabled=st.session_state.get(widget) is None, width="stretch")
+    ver.button("Ver la respuesta", key=f"pq_ver_{clave}_{k}", on_click=prueba.revelar, args=(clave, k),
+               width="stretch")
+    return False
 
 
 def _titulo_paso(res: dict[str, Any], k: int) -> str:
@@ -258,13 +319,12 @@ def _solucion_del_tablero(res: dict[str, Any], base: list[int], valores: list) -
 
 # ---------------------------------------------------------------- simplex revisado
 
-def _paso_revisado(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
-    paso = res["steps"][k]
+def _revisado_resumen(res: dict[str, Any], paso: dict[str, Any]) -> None:
+    """Base actual, B⁻¹, x_B, c_B, π y Z' de una iteración del simplex revisado."""
     nombres, tipos = res["names"], res["kinds"]
     base = paso["basis"]
     html("<p>Base actual: " + " ".join(chip_variable(nombres[j], tipos[j]) for j in base)
          + ". En el simplex revisado no se guarda el tablero: todo sale de B⁻¹.</p>")
-
     nombres_base = [nombre_latex(nombres[j]) for j in base]
     a, b = st.columns(2)
     with a:
@@ -276,16 +336,29 @@ def _paso_revisado(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
         st.latex(f"\\pi = c_B B^{{-1}} = {latex_vector_fila(paso['pi'])}")
         st.latex(f"Z' = c_B\\, x_B = {latex_valor(paso['z'])}")
 
-    entra, sale = paso["enter"], paso["leave"]
-    no_basicas = [j for j in range(len(nombres)) if j not in base]
+
+def _revisado_costos(forma: FormaEstandar, res: dict[str, Any], paso: dict[str, Any], revelar: bool) -> None:
+    """Tarjeta 1: costos reducidos de las no básicas; con `revelar` se marca la que entra y por qué."""
+    nombres, tipos = res["names"], res["kinds"]
+    entra = paso["enter"] if revelar else None
+    no_basicas = [j for j in range(len(nombres)) if j not in paso["basis"]]
     filas = [[chip_variable(nombres[j], tipos[j], marcado=j == entra), html_valor(forma.costos[j]),
               html_valor(paso["d"][j] + forma.costos[j]), f"<b>{html_valor(paso['d'][j])}</b>"] for j in no_basicas]
     fila_entra = no_basicas.index(entra) if entra is not None else None
     tarjeta("entra", "Costos reducidos de las no básicas: z<sub>j</sub> − c<sub>j</sub> = π·a<sub>j</sub> − c<sub>j</sub>",
             tabla_simple(["Variable", "c<sub>j</sub>", "π·a<sub>j</sub>", "z<sub>j</sub> − c<sub>j</sub>"], filas,
                          resaltar_fila=fila_entra, clase_resaltado="fila-entra")
-            + f"<p>{paso['motivo_entrada']}</p>", numero=1)
+            + (f"<p>{paso['motivo_entrada']}</p>" if revelar else ""), numero=1)
 
+
+def _paso_revisado(forma: FormaEstandar, res: dict[str, Any], k: int) -> None:
+    paso = res["steps"][k]
+    nombres, tipos = res["names"], res["kinds"]
+    base = paso["basis"]
+    _revisado_resumen(res, paso)
+    _revisado_costos(forma, res, paso, revelar=True)
+
+    entra, sale = paso["enter"], paso["leave"]
     if entra is None:
         _cierre(res, paso, paso["xB"])
         return
