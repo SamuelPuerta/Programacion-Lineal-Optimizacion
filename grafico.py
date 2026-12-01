@@ -12,6 +12,8 @@ from fractions import Fraction as F
 from math import atan2, ceil
 import plotly.graph_objects as go
 
+from formato import decimal_corto, expresion_lineal
+
 # Colores pensados para funcionar sobre fondo claro y oscuro
 GRID = "rgba(128,128,128,0.25)"
 ZERO = "rgba(130,130,130,0.85)"
@@ -50,13 +52,11 @@ def _vertices(cons):
     return pts
 
 
-def _f(v):
-    return str(v) if v.denominator == 1 else f"{float(v):.3g}"
+_f = decimal_corto
 
 
 def lin2(a, b):
-    from simplex import lin
-    return lin([a, b], ["x1", "x2"])
+    return expresion_lineal([a, b], ["x1", "x2"])
 
 
 def _line_endpoints(a1, a2, b, L):
