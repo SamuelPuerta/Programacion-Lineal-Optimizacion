@@ -382,11 +382,19 @@ def test_ui_reto_oculta_la_solucion_hasta_plantear():
 
 def test_ui_reto_resuelto_por_el_estudiante():
     at = _app_con_historia()
+    assert not [b for b in at.button if b.key == "btn_texto"]        # en el reto no hay "Interpretar y resolver"
     at.text_area[0].input("max Z = 50x1 + 80x2; 2x1 + x2 <= 100; x1 + 3x2 <= 90; x2 <= 40").run()
-    at.button(key="btn_texto").click().run()
     version = at.session_state["reto_ver"]
     at.selectbox(key=f"sig_{version}_0").select(FRANCES).run()
     at.selectbox(key=f"sig_{version}_1").select(INTEGRAL).run()
     at.button(key="btn_reto_comprobar").click().run()
     assert not at.exception and any("Planteamiento correcto" in s.value for s in at.success)
     assert "Z* =" in " ".join(m.value for m in at.markdown)
+
+
+def test_ui_reto_comprobar_sin_resolver_si_hay_errores():
+    at = _app_con_historia()
+    at.text_area[0].input("min Z = 50x1 + 80x2; 2x1 + x2 <= 100").run()   # sin variables definidas y con errores
+    at.button(key="btn_reto_comprobar").click().run()
+    assert not at.exception and any("por revisar" in w.value for w in at.warning)
+    assert "Z* =" not in " ".join(m.value for m in at.markdown)

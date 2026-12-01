@@ -81,7 +81,7 @@ El paso a paso completo, con capturas de dos problemas resueltos, está en el [m
 
 ## Pruebas
 
-El proyecto incluye 66 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
+El proyecto incluye 67 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
 
 ```
 python -m pytest -q tests

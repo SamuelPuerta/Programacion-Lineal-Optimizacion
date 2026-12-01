@@ -287,7 +287,7 @@ def reto_instrucciones(historia: Historia, n: int, version: int) -> None:
                                               placeholder="Elija qué representa", key=f"sig_{version}_{j}")
     html("<p><b>Paso 2 · ¿Qué se busca y qué lo limita?</b> En el recuadro <i>Problema</i> de abajo, escriba "
          "si se maximiza o se minimiza, la función objetivo y una restricción por cada condición del enunciado. "
-         "Luego pulse <i>Interpretar y resolver</i> y, por último, <i>Comprobar mi planteamiento</i>.</p>")
+         "Cuando termine, pulse <i>✅ Comprobar y resolver</i>, debajo del recuadro.</p>")
 
 
 def reto_revision(revision: Optional[Revision]) -> None:

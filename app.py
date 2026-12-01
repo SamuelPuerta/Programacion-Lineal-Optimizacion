@@ -61,14 +61,23 @@ def al_elegir_historia() -> None:
     ss.reto_revision, ss.reto_intento, ss.err_texto, ss.ultimo_texto = None, None, None, ""
 
 
-def al_comprobar_reto() -> None:
+def al_comprobar_reto(clave_texto: str) -> None:
+    """Interpreta lo que el estudiante escribió y deja pendiente la revisión del planteamiento.
+
+    En el reto no hay botón "Interpretar y resolver": este botón hace las dos
+    cosas, y solo si el planteamiento es correcto se muestra la solución.
+    """
+    ss.err_texto = None
+    if ss.get(clave_texto, "").strip():
+        al_interpretar_texto(clave_texto)
     ss.reto_comprobar = True
 
 
-def al_ver_planteamiento() -> None:
+def al_ver_planteamiento(clave_texto: str) -> None:
     """Rellena el modelo de la historia y guarda el intento del estudiante para compararlo."""
     clave = ss.historia
-    intento = ss.get("ultimo_texto", "")
+    intento = ss.get(clave_texto) or ss.get("ultimo_texto", "")
+    ss.err_texto = None
     cargar(HISTORIAS[clave].problema)
     ss.historia, ss.reto, ss.reto_intento = clave, RETO_REVELADO, intento
 
@@ -159,20 +168,14 @@ with st.sidebar:
 # ---------------------------------------------------------------- reto de planteamiento (historias)
 
 historia_cargada = HISTORIAS.get(ss.get("historia"))
-zona_revision = None
+reto_pendiente = historia_cargada is not None and ss.reto == RETO_PENDIENTE
 if historia_cargada:
     with pod("historia"):
-        pendiente = ss.reto == RETO_PENDIENTE
-        titulo_pod(f"📖 {historia_cargada.titulo}", "Reto de planteamiento" if pendiente else "Del enunciado al modelo")
+        titulo_pod(f"📖 {historia_cargada.titulo}",
+                   "Reto de planteamiento" if reto_pendiente else "Del enunciado al modelo")
         secciones.historia_narracion(historia_cargada)
-        if pendiente:
+        if reto_pendiente:
             secciones.reto_instrucciones(historia_cargada, ss.n, ss.reto_ver)
-            comprobar, ver = st.columns(2)
-            comprobar.button("✅ Comprobar mi planteamiento", type="primary", key="btn_reto_comprobar",
-                             on_click=al_comprobar_reto, width="stretch")
-            ver.button("💡 Ver el planteamiento y rellenarlo", key="btn_reto_ver",
-                       on_click=al_ver_planteamiento, width="stretch")
-            zona_revision = st.container()
         else:
             secciones.reto_cierre(historia_cargada, ss.reto == RETO_RESUELTO, ss.get("reto_intento"))
 
@@ -216,16 +219,30 @@ with pod("entrada"):
                      placeholder="Escriba aquí el modelo, por ejemplo:\nmax Z = 3x1 + 2x2\nx1 + x2 <= 4\nx1 + 3x2 <= 6",
                      help="Una restricción por línea (o separadas por ;). Ejemplo: max Z = 3x1 + 5x2, "
                           "x1 <= 4, 2x2 <= 12, 3x1 + 2x2 <= 18")
-        st.button("Interpretar y resolver", type="primary", icon="⚡", key="btn_texto",
-                  on_click=al_interpretar_texto, args=(clave_texto,))
+        if not reto_pendiente:
+            # En el reto este paso lo hace "Comprobar y resolver", debajo de la sección.
+            st.button("Interpretar y resolver", type="primary", icon="⚡", key="btn_texto",
+                      on_click=al_interpretar_texto, args=(clave_texto,))
         for error in ss.get("err_texto") or []:
             st.error(error)
 
-if zona_revision is not None:
+if reto_pendiente:
     # Mientras el reto está pendiente no se muestra la solución: primero el estudiante plantea el modelo.
+    with pod("reto_acciones"):
+        titulo_pod("¿Listo su planteamiento?", "Reto de planteamiento")
+        comprobar, ver = st.columns(2)
+        comprobar.button("✅ Comprobar y resolver", type="primary", key="btn_reto_comprobar",
+                         on_click=al_comprobar_reto, args=(clave_texto,), width="stretch",
+                         help="Lee lo que escribió, revisa el planteamiento y, si es correcto, muestra la solución.")
+        ver.button("💡 Ver el planteamiento y rellenarlo", key="btn_reto_ver",
+                   on_click=al_ver_planteamiento, args=(clave_texto,), width="stretch",
+                   help="Carga el modelo correcto, lo resuelve y lo muestra junto a su intento.")
+        zona_revision = st.container()
     if ss.pop("reto_comprobar", False):
         significados = [ss.get(f"sig_{ss.reto_ver}_{j}") for j in range(ss.n)]
-        revision = revisar_planteamiento(historia_cargada, pr, significados, errores)
+        errores_escritura = list(ss.get("err_texto") or []) or errores
+        revision = revisar_planteamiento(historia_cargada, None if ss.get("err_texto") else pr,
+                                         significados, errores_escritura)
         if revision.correcto:
             # La tabla ya se dibujó en esta ejecución; el modelo se recarga al inicio de la siguiente.
             ss.reto, ss.reto_cargar_modelo = RETO_RESUELTO, True
