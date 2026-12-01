@@ -28,3 +28,8 @@ problema.json
 
 # Herramientas / capturas temporales
 .playwright-mcp/
+
+# Configuración local de asistentes y sus skills (no forman parte del proyecto)
+.claude/
+.agents/
+skills-lock.json
