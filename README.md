@@ -79,7 +79,7 @@ El navegador abre la aplicación en `http://localhost:8501`. Por ahora la aplica
 4. Para practicar, activar el modo **Pon a prueba** en el paso a paso, o cargar un **ejemplo con historia** desde la barra lateral.
 5. Cambiar entre modo claro y oscuro con el botón **Claro / Oscuro** de la esquina superior derecha. La elección se guarda en la dirección de la página (`?tema=oscuro`).
 
-El paso a paso completo, con capturas de dos problemas resueltos, está en el [manual de usuario](docs/manual_usuario.tex).
+El paso a paso completo, con capturas de dos problemas resueltos, está en el [manual de usuario](manual/manual_usuario.pdf).
 
 ## Diseño de la interfaz
 
@@ -129,16 +129,13 @@ Las pruebas revisan los siete problemas del enunciado, comparan cientos de probl
 | `historias.py` | Ejemplos con historia: el enunciado en palabras, su modelo y la lectura de la solución. |
 | `planteamiento.py` | Revisión del reto de planteamiento: compara el modelo del estudiante con el de la historia. |
 | `tests/` | Pruebas automáticas. |
-| `docs/` | Manual de usuario y artículo técnico. |
+| `manual/` | Manual de usuario en PDF. |
 
 ## Documentación
 
-La carpeta `docs/` contiene dos documentos en formato de artículo IEEE, escritos en LaTeX:
-
-- **[Manual de usuario](docs/manual_usuario.tex):** explica cómo usar la aplicación y resuelve dos problemas completos con capturas de pantalla.
-- **[Artículo técnico](docs/articulo_tecnico.tex):** explica cómo está construida la aplicación por dentro, las decisiones de diseño, cómo se verificaron los resultados y una guía para la sustentación que indica dónde está cada concepto en el código y cómo modificarlo.
-
-Las capturas están en `docs/figuras/`. Las instrucciones para compilar los PDF están en [docs/README.md](docs/README.md).
+- **[Manual de usuario](manual/manual_usuario.pdf):** documento de 5 páginas en formato de artículo IEEE que
+  explica cómo usar la aplicación, resuelve dos problemas completos con capturas de pantalla, presenta las
+  herramientas para practicar y reúne los mensajes de los casos especiales y los problemas frecuentes.
 
 ## Video de demostración
 
