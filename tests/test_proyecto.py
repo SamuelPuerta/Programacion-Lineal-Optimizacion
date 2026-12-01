@@ -186,3 +186,27 @@ def test_operaciones_de_fila():
     r = resolver(P(1)); ops = r["steps"][0]["operaciones"]
     assert ops[0] == "R2 ← R2 / 3" and any(o.startswith("Fila Z") for o in ops)
     assert "Gran M" not in r["estandar"][1]      # sin artificiales no se habla de Gran M
+
+
+# ---------------- entrada en texto ----------------
+from entrada_texto import ErrorDeLectura, a_texto, interpretar
+
+
+@pytest.mark.parametrize("i", range(1, 8))
+def test_texto_ida_y_vuelta(i):
+    pr = P(i); pr2, e = desde_dict(interpretar(a_texto(pr.to_dict())))
+    assert not e and pr2.to_dict() == pr.to_dict()
+
+
+def test_texto_formatos_libres():
+    d = interpretar("Minimizar Z = 4x₁ + x₂ sujeto a 3x1 + x2 = 3, 4x1 + 3x2 => 6; -x1 - 2x2 ≥ -4, x1, x2 >= 0")
+    pr, e = desde_dict(d); assert not e and resolver(pr)["Z"] == F(17, 5)
+    assert interpretar("max 1/2x1 + 0,5x3\nx1 + x3 <= 4")["c"] == ["1/2", "0", "1/2"]
+
+
+@pytest.mark.parametrize("texto", ["", "z = x1", "max x1 + x2", "max x1 + x2; x1 + y <= 3",
+                                   "max x1; x1 <= 2 <= 3", "max x1; x1 <= a"])
+def test_texto_errores_claros(texto):
+    with pytest.raises(ErrorDeLectura):
+        interpretar(texto)
+
