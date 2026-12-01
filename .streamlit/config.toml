@@ -1,0 +1,12 @@
+# Tema base (modo claro): fondo papel cálido y texto tinta. El modo oscuro
+# y los colores del tablero se definen como variables en interfaz/estilos.py.
+[theme]
+base = "light"
+primaryColor = "#C2410C"
+backgroundColor = "#F4F1EA"
+secondaryBackgroundColor = "#F1EEE7"
+textColor = "#0F172A"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false

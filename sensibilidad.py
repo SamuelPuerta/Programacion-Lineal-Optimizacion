@@ -1,49 +1,97 @@
-"""Análisis de sensibilidad a partir del tablero final (B^-1 está en las columnas iniciales)."""
+"""Análisis de sensibilidad a partir del tablero óptimo.
+
+En el tablero final, las columnas que formaban la base inicial (holguras y
+artificiales) contienen B⁻¹; de ahí salen los precios sombra y los rangos.
+"""
+from __future__ import annotations
+
+from fractions import Fraction
+from typing import Any, Optional
+
+from forma_estandar import ARTIFICIAL
+from modelo import Problema
+
+Rango = tuple[Optional[Fraction], Optional[Fraction]]  # None = sin límite
 
 
-def sensibilidad(p, res):
+def sensibilidad(p: Problema, res: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """Precios sombra, costos reducidos y rangos de c y de b.
+
+    Returns:
+        None si el problema no tiene óptimo. Si lo tiene, un diccionario con
+        `sombra` y `rango_b` (uno por restricción) y `costos`, `rango_c` y
+        `basica` (uno por variable original). Todo está expresado en
+        términos del problema original (Max o Min, filas sin invertir).
+    """
     if res["status"] != "optimal":
         return None
-    S, n, m = res["final"], p.n, p.m
-    T, rhs, d, basis = S["T"], S["rhs"], S["d"], S["basis"]
-    sg = 1 if p.maximize else -1
-    neg = lambda v: None if v is None else -v
-    sombra, rango_b = [], []
-    for i in range(m):
-        j0 = res["init_basis"][i]
-        y = d[j0].a                       # dual de la fila (ya multiplicada por -1 si hubo cambio)
-        fl = res["flipped"][i]
-        sombra.append((-y if fl else y) * sg)
-        lo = hi = None
-        for r in range(m):
-            be = T[r][j0]
-            if be > 0:
-                v = -rhs[r] / be; lo = v if lo is None else max(lo, v)
-            elif be < 0:
-                v = -rhs[r] / be; hi = v if hi is None else min(hi, v)
-        bf = -p.b[i] if fl else p.b[i]
-        l2 = None if lo is None else bf + lo
-        h2 = None if hi is None else bf + hi
-        rango_b.append((neg(h2), neg(l2)) if fl else (l2, h2))
-    costos, rango_c = [], []
-    for j in range(n):
-        ci = p.c[j] if p.maximize else -p.c[j]
-        if j in basis:
-            r = basis.index(j)
-            lo = hi = None
-            for k in range(len(d)):
-                if k in basis or res["kinds"][k] == "a" or d[k].b != 0: continue
-                al = T[r][k]
-                if al > 0:
-                    v = -d[k].a / al; lo = v if lo is None else max(lo, v)
-                elif al < 0:
-                    v = -d[k].a / al; hi = v if hi is None else min(hi, v)
-            costos.append(0)
+    sombra, rango_b = _lados_derechos(p, res)
+    costos, rango_c = _coeficientes_objetivo(p, res)
+    basica = [j in res["final"]["basis"] for j in range(p.n)]
+    return {"sombra": sombra, "rango_b": rango_b, "costos": costos, "rango_c": rango_c, "basica": basica}
+
+
+def _intervalo_de_desplazamiento(numeradores: list[Fraction], denominadores: list[Fraction]) -> Rango:
+    """Rango [menor, mayor] de t tal que numerador_i + t·denominador_i ≥ 0 para todo i."""
+    menor = mayor = None
+    for num, den in zip(numeradores, denominadores):
+        if den > 0:
+            limite = -num / den
+            menor = limite if menor is None else max(menor, limite)
+        elif den < 0:
+            limite = -num / den
+            mayor = limite if mayor is None else min(mayor, limite)
+    return menor, mayor
+
+
+def _desplazar(valor: Fraction, delta: Rango) -> Rango:
+    return (None if delta[0] is None else valor + delta[0],
+            None if delta[1] is None else valor + delta[1])
+
+
+def _negar(rango: Rango) -> Rango:
+    """Rango de -v cuando v está en [a, b]: queda [-b, -a]."""
+    return (None if rango[1] is None else -rango[1], None if rango[0] is None else -rango[0])
+
+
+def _lados_derechos(p: Problema, res: dict[str, Any]) -> tuple[list[Fraction], list[Rango]]:
+    final = res["final"]
+    signo_objetivo = 1 if p.maximize else -1
+    sombra, rangos = [], []
+    for i in range(p.m):
+        columna_inicial = res["init_basis"][i]
+        invertida = res["flipped"][i]
+        # El dual de la fila i es la parte sin M del costo reducido de su
+        # columna inicial (holgura o artificial).
+        dual = final["d"][columna_inicial].constante
+        sombra.append((-dual if invertida else dual) * signo_objetivo)
+
+        columna_b_inv = [fila[columna_inicial] for fila in final["T"]]
+        delta = _intervalo_de_desplazamiento(final["rhs"], columna_b_inv)
+        b_usado = -p.b[i] if invertida else p.b[i]
+        rango = _desplazar(b_usado, delta)
+        rangos.append(_negar(rango) if invertida else rango)
+    return sombra, rangos
+
+
+def _coeficientes_objetivo(p: Problema, res: dict[str, Any]) -> tuple[list[Fraction], list[Rango]]:
+    final, tipos = res["final"], res["kinds"]
+    base = final["basis"]
+    costos, rangos = [], []
+    for j in range(p.n):
+        c_max = p.c[j] if p.maximize else -p.c[j]
+        if j in base:
+            fila = final["T"][base.index(j)]
+            # Solo cuentan las no básicas reales (sin artificiales ni términos en M).
+            candidatas = [k for k in range(len(final["d"]))
+                          if k not in base and tipos[k] != ARTIFICIAL and not final["d"][k].tiene_m]
+            delta = _intervalo_de_desplazamiento([final["d"][k].constante for k in candidatas],
+                                                 [fila[k] for k in candidatas])
+            costos.append(Fraction(0))
         else:
-            lo, hi = None, d[j].a
-            costos.append(d[j].a * (-1 if p.maximize else 1))
-        a = None if lo is None else ci + lo
-        b = None if hi is None else ci + hi
-        rango_c.append((a, b) if p.maximize else (neg(b), neg(a)))
-    return {"sombra": sombra, "rango_b": rango_b, "costos": costos, "rango_c": rango_c,
-            "basica": [j in basis for j in range(n)]}
+            reducido = final["d"][j].constante
+            delta = (None, reducido)
+            costos.append(-reducido if p.maximize else reducido)
+        rango = _desplazar(c_max, delta)
+        rangos.append(rango if p.maximize else _negar(rango))
+    return costos, rangos
