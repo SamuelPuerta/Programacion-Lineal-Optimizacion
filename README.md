@@ -5,6 +5,7 @@ Proyecto final del curso de Optimización, Departamento de Ingeniería de Sistem
 **Integrantes:** Samuel Puerta, Juan Pablo Valencia y Guillermo Mejía.
 
 **Aplicación desplegada:** [programacion-lineal-optimizacion.streamlit.app](https://programacion-lineal-optimizacion.streamlit.app/)
+**Video Demo:** [Ver el video de demostración en Google Drive](https://drive.google.com/file/d/1OJ7qF6qyzqNoe1jCl3MMPTsf7V7-yneK/view?usp=sharing)
 
 ## De qué se trata
 
@@ -158,4 +159,4 @@ principio a fin. Al leerlo, el usuario encuentra:
 
 ## Video de demostración
 
-Enlace pendiente.
+[Ver el video de demostración en Google Drive](https://drive.google.com/file/d/1OJ7qF6qyzqNoe1jCl3MMPTsf7V7-yneK/view?usp=sharing)
