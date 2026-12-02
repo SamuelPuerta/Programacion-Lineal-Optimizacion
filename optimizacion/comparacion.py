@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from modelo import Problema
+from optimizacion.modelo import Problema
 
 # Tamaños de ejemplo (restricciones, columnas) para mostrar cómo crece la diferencia: los problemas reales
 # suelen tener muchas más variables que restricciones.

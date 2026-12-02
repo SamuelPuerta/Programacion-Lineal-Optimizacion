@@ -8,8 +8,8 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any, Optional
 
-from forma_estandar import ARTIFICIAL
-from modelo import Problema
+from optimizacion.forma_estandar import ARTIFICIAL
+from optimizacion.modelo import Problema
 
 Rango = tuple[Optional[Fraction], Optional[Fraction]]  # None = sin límite
 

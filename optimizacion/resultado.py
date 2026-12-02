@@ -8,10 +8,10 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any
 
-from forma_estandar import ARTIFICIAL, FormaEstandar
-from modelo import Problema
-from reglas import NO_ACOTADO, calcular_razones, elegir_fila_saliente
-from tablero import Tablero, copiar, pivotear, valores_basicos
+from optimizacion.forma_estandar import ARTIFICIAL, FormaEstandar
+from optimizacion.modelo import Problema
+from optimizacion.reglas import NO_ACOTADO, calcular_razones, elegir_fila_saliente
+from optimizacion.tablero import Tablero, copiar, pivotear, valores_basicos
 
 OPTIMAL, INFEASIBLE, UNBOUNDED, ERROR = "optimal", "infeasible", "unbounded", "error"
 
@@ -111,7 +111,7 @@ def es_factible(p: Problema) -> bool:
     Hace falta cuando el simplex se detiene por no acotamiento con una
     artificial todavía en la base: ese "no acotado" podría ser falso.
     """
-    from simplex import resolver  # import diferido: simplex importa este módulo
+    from optimizacion.simplex import resolver  # import diferido: simplex importa este módulo
     sin_objetivo = Problema(True, [Fraction(0)] * p.n, p.A, p.sense, p.b)
     return resolver(sin_objetivo)["status"] != INFEASIBLE
 
@@ -126,9 +126,15 @@ def _optimo_alternativo(p: Problema, forma: FormaEstandar, final: Tablero) -> di
         if j in final["basis"] or forma.tipos[j] == ARTIFICIAL or final["d"][j] != 0:
             continue
         columna = [fila[j] for fila in final["T"]]
-        fila, _ = elegir_fila_saliente(calcular_razones(columna, final["rhs"]), final["basis"])
+        razones = calcular_razones(columna, final["rhs"])
+        fila, _ = elegir_fila_saliente(razones, final["basis"])
         if fila is None:
             return {"multiple": True, "alt": "rayo"}
+        # Una razón mínima 0 deja el mismo punto: el pivote solo cambia de base
+        # en un vértice degenerado y no demuestra que haya otro óptimo. Se sigue
+        # revisando el resto de columnas con costo reducido 0.
+        if razones[fila] == 0:
+            continue
         otro = copiar(final)
         pivotear(otro, fila, j)
         return {"multiple": True, "alt": valores_basicos(otro, forma.num_columnas)[:p.n]}

@@ -5,18 +5,18 @@ import json
 import pandas as pd
 import streamlit as st
 
-from ejemplos import EJEMPLOS
-from entrada_texto import ErrorDeLectura, a_texto, interpretar
-from forma_estandar import construir_forma_estandar
-from historias import HISTORIAS, Historia
+from datos.ejemplos import EJEMPLOS
+from optimizacion.entrada_texto import ErrorDeLectura, a_texto, interpretar
+from optimizacion.forma_estandar import construir_forma_estandar
+from datos.historias import HISTORIAS, Historia
 from interfaz import paso_a_paso, secciones
 from interfaz.componentes import html, pod, titulo_pod
 from interfaz.estilos import CLARO, OSCURO, aplicar_estilos
-from modelo import SIMB, construir, desde_dict
-from planteamiento import revisar as revisar_planteamiento
-from sensibilidad import sensibilidad
-from simplex import resolver
-from simplex_revisado import resolver_revisado
+from optimizacion.modelo import SIMB, construir, desde_dict
+from interfaz.planteamiento import revisar as revisar_planteamiento
+from optimizacion.sensibilidad import sensibilidad
+from optimizacion.simplex import resolver
+from optimizacion.simplex_revisado import resolver_revisado
 
 st.set_page_config(page_title="Programación Lineal paso a paso", page_icon="∑", layout="wide")
 ss = st.session_state

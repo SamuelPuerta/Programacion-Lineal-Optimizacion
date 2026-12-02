@@ -9,20 +9,20 @@ from typing import Any, Optional
 
 import streamlit as st
 
-from comparacion import Trabajo, comparar, proyeccion
-from entrada_texto import a_texto
-from formato import expresion_lineal
-from grafico import grafico
-from historias import Historia
-from historias import interpretar as interpretar_historia
+from optimizacion.comparacion import Trabajo, comparar, proyeccion
+from optimizacion.entrada_texto import a_texto
+from optimizacion.formato import expresion_lineal
+from optimizacion.grafico import grafico
+from datos.historias import Historia
+from datos.historias import interpretar as interpretar_historia
 from interfaz.componentes import html, pod, tabla_simple, tablero_html, tarjeta, titulo_pod
 from interfaz.estilos import estilo_grafico
 from interfaz.notacion import (html_fraccion, html_valor, latex_expresion, latex_matriz, latex_vector_columna,
                                latex_vector_fila, nombre_unicode, subindice)
-from modelo import SIMB, Problema, construir, desde_dict
-from planteamiento import ERROR, OK, Revision, opciones_de_variables
-from reporte import pdf_bytes, texto
-from simplex import resolver
+from optimizacion.modelo import SIMB, Problema, construir, desde_dict
+from interfaz.planteamiento import ERROR, OK, Revision, opciones_de_variables
+from optimizacion.reporte import pdf_bytes, texto
+from optimizacion.simplex import resolver
 
 
 # ---------------------------------------------------------------- resultado

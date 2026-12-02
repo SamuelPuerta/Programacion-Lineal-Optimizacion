@@ -188,8 +188,9 @@ def interpretar(historia: Historia, res: dict[str, Any], sens: dict[str, Any] | 
     maximiza = historia.problema["max"]
     frases = ["La mejor decisión es: " + "; ".join(
         f"{_cantidad(x)} {v.significado}" for x, v in zip(res["x"], historia.variables)) + "."]
-    frases.append(f"Con eso se logra {"la mayor ganancia" if maximiza else "el menor costo"}: "
-                  f"{_cantidad(res["Z"])} {historia.unidad_objetivo}.")
+    frases.append("Con eso se logra "
+                  + ("la mayor ganancia" if maximiza else "el menor costo")
+                  + f": {_cantidad(res['Z'])} {historia.unidad_objetivo}.")
     for (tipo, sobra), r in zip(res["holguras"], historia.restricciones):
         if sobra == 0:
             frases.append(f"Con {r.recurso} se llega justo al límite: esa restricción es la que frena la decisión.")
@@ -207,13 +208,15 @@ def interpretar(historia: Historia, res: dict[str, Any], sens: dict[str, Any] | 
         if valor == 0 and not basica and costo != 0:
             objetivo = Fraction(c) + abs(costo) if maximiza else Fraction(c) - abs(costo)
             frases.append(f"No conviene incluir {v.nombre}: su {aporte} por unidad ({c}) tendría que "
-                          f"{"subir" if maximiza else "bajar"} al menos {_cantidad(abs(costo))}, hasta "
+                          + ("subir" if maximiza else "bajar")
+                          + f" al menos {_cantidad(abs(costo))}, hasta "
                           f"{_cantidad(objetivo)}, para que valiera la pena (es su costo reducido).")
     mayor = max(range(len(sens["sombra"])), key=lambda i: abs(sens["sombra"][i]))
     precio = sens["sombra"][mayor]
     if precio != 0:
         cambio = "aumentaría" if precio > 0 else "bajaría"
         frases.append(f"La restricción que más pesa es la {_de(historia.restricciones[mayor].recurso)}: si su límite "
-                      f"subiera una unidad, {"la ganancia" if maximiza else "el costo"} {cambio} "
-                      f"{_cantidad(abs(precio))} {historia.unidad_objetivo} (es su precio sombra).")
+                      f"subiera una unidad, "
+                      + ("la ganancia" if maximiza else "el costo")
+                      + f" {cambio} {_cantidad(abs(precio))} {historia.unidad_objetivo} (es su precio sombra).")
     return frases
