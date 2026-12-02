@@ -4,6 +4,8 @@ Proyecto final del curso de Optimización, Departamento de Ingeniería de Sistem
 
 **Integrantes:** Samuel Puerta, Juan Pablo Valencia y Guillermo Mejía.
 
+**Aplicación desplegada:** [programacion-lineal-optimizacion.streamlit.app](https://programacion-lineal-optimizacion.streamlit.app/)
+
 ## De qué se trata
 
 La aplicación resuelve problemas de programación lineal y, sobre todo, muestra cómo se llega a la respuesta. El usuario escribe el problema, elige el método y recorre cada iteración: qué variable entra a la base, por qué entra, cuál sale, cuál es el pivote y cómo queda el tablero siguiente.
@@ -60,7 +62,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-El navegador abre la aplicación en `http://localhost:8501`. Por ahora la aplicación se ejecuta en el computador de cada usuario; si el equipo la publica en Streamlit Community Cloud, el enlace se agregará en esta sección.
+El navegador abre la aplicación en `http://localhost:8501`. La versión publicada está disponible sin instalar nada en [programacion-lineal-optimizacion.streamlit.app](https://programacion-lineal-optimizacion.streamlit.app/).
 
 ## Uso rápido
 
