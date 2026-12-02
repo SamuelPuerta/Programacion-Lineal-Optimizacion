@@ -6,7 +6,7 @@ from fractions import Fraction
 from typing import Iterable, Sequence
 
 from interfaz.estilos import color_tipo
-from valor_m import ValorM
+from optimizacion.valor_m import ValorM
 
 _SUBINDICES = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
 

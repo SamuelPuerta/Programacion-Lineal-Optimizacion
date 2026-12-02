@@ -5,14 +5,14 @@ from typing import Any
 
 import streamlit as st
 
-from forma_estandar import ARTIFICIAL, EXCESO, HOLGURA, FormaEstandar
+from optimizacion.forma_estandar import ARTIFICIAL, EXCESO, HOLGURA, FormaEstandar
 from interfaz import prueba
 from interfaz.componentes import (barra_progreso, cuadricula_tarjetas, html, leyenda_visual, lista_operaciones,
                                   muestra_color, tabla_simple, tablero_html, tarjeta, tarjeta_html)
 from interfaz.notacion import (SIMBOLO_LATEX, chip_variable, html_fraccion, html_valor, latex_expresion,
                                latex_matriz, latex_valor, latex_vector_columna, latex_vector_fila,
                                nombre_latex, nombre_unicode)
-from modelo import Problema
+from optimizacion.modelo import Problema
 
 # ---------------------------------------------------------------- forma estándar
 

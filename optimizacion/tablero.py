@@ -4,8 +4,8 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import TypedDict
 
-from formato import agrupado
-from valor_m import ValorM
+from optimizacion.formato import agrupado
+from optimizacion.valor_m import ValorM
 
 
 class Tablero(TypedDict):

@@ -12,7 +12,7 @@ import re
 from fractions import Fraction
 from typing import Any
 
-from modelo import SIMB
+from optimizacion.modelo import SIMB
 
 _SUBINDICES = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 _OPERADORES = {"<=": "<=", "=<": "<=", "≤": "<=", "<": "<=", ">=": ">=", "=>": ">=", "≥": ">=", ">": ">=", "=": "="}

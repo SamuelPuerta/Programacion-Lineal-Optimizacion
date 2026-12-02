@@ -12,7 +12,7 @@ from fractions import Fraction as F
 from math import atan2, ceil
 import plotly.graph_objects as go
 
-from formato import decimal_corto, expresion_lineal
+from optimizacion.formato import decimal_corto, expresion_lineal
 
 # Colores pensados para funcionar sobre fondo claro y oscuro
 GRID = "rgba(128,128,128,0.25)"

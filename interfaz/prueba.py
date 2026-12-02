@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 import streamlit as st
 
-from formato import agrupado
+from optimizacion.formato import agrupado
 from interfaz.notacion import nombre_unicode
 
 NINGUNA_ENTRA = "Ninguna: ya no se puede mejorar Z"

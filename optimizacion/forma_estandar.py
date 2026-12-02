@@ -8,9 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from formato import expresion_lineal
-from modelo import Problema
-from valor_m import ValorM
+from optimizacion.formato import expresion_lineal
+from optimizacion.modelo import Problema
+from optimizacion.valor_m import ValorM
 
 HOLGURA, EXCESO, ARTIFICIAL, ORIGINAL = "s", "e", "a", "x"
 NOMBRE_TIPO = {ORIGINAL: "original", HOLGURA: "holgura", EXCESO: "exceso", ARTIFICIAL: "artificial"}

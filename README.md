@@ -98,7 +98,7 @@ El paso a paso completo, con capturas de dos problemas resueltos, está en el [m
 
 ## Pruebas
 
-El proyecto incluye 74 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
+El proyecto incluye 75 pruebas automáticas en la carpeta `tests/`. Se ejecutan con:
 
 ```
 python -m pytest -q tests
@@ -108,26 +108,29 @@ Las pruebas revisan los siete problemas del enunciado, comparan cientos de probl
 
 ## Estructura del proyecto
 
+La carpeta del proyecto se organiza en tres bloques de código: el motor de optimización, la interfaz y los datos de ejemplo.
+
 | Archivo o carpeta | Para qué sirve |
 | --- | --- |
 | `app.py` | Página principal: organiza la entrada, el resultado y las pestañas. |
+| `optimizacion/` | Motor propio: modelo, métodos simplex, sensibilidad y salidas. |
+| `optimizacion/modelo.py` | Representación del problema, validación de la entrada y lectura o escritura en JSON. |
+| `optimizacion/entrada_texto.py` | Lectura del problema escrito como texto. |
+| `optimizacion/forma_estandar.py` | Conversión a forma estándar: holguras, excesos, artificiales y paso de Min a Max. |
+| `optimizacion/reglas.py` | Reglas para elegir la variable que entra y la que sale, con su justificación. Las comparten los dos métodos. |
+| `optimizacion/simplex.py` | Método de la Gran M con tablero. |
+| `optimizacion/simplex_revisado.py` | Simplex revisado con B⁻¹, π = c_B·B⁻¹ y la matriz E. |
+| `optimizacion/tablero.py` | Pivoteo y operaciones de fila. |
+| `optimizacion/resultado.py` | Lectura del resultado final: infactible, no acotado, óptimos múltiples y degeneración. |
+| `optimizacion/valor_m.py` | Números de la forma a + bM, con M como símbolo. |
+| `optimizacion/sensibilidad.py` | Precios sombra, costos reducidos y rangos. |
+| `optimizacion/comparacion.py` | Comparación de los dos métodos: mismo recorrido y trabajo por iteración de cada uno. |
+| `optimizacion/grafico.py` | Método gráfico interactivo con Plotly (solo para dos variables). |
+| `optimizacion/reporte.py` | Reporte del paso a paso en texto y PDF. |
+| `datos/ejemplos.py` | Los siete problemas del enunciado. |
+| `datos/historias.py` | Ejemplos con historia: el enunciado en palabras, su modelo y la lectura de la solución. |
 | `interfaz/` | Estilos y temas, notación (fracciones y LaTeX), componentes, secciones de la página y el modo Pon a prueba. |
-| `modelo.py` | Representación del problema, validación de la entrada y lectura o escritura en JSON. |
-| `entrada_texto.py` | Lectura del problema escrito como texto. |
-| `forma_estandar.py` | Conversión a forma estándar: holguras, excesos, artificiales y paso de Min a Max. |
-| `reglas.py` | Reglas para elegir la variable que entra y la que sale, con su justificación. Las comparten los dos métodos. |
-| `simplex.py` | Método de la Gran M con tablero. |
-| `simplex_revisado.py` | Simplex revisado con B⁻¹, π = c_B·B⁻¹ y la matriz E. |
-| `tablero.py` | Pivoteo y operaciones de fila. |
-| `resultado.py` | Lectura del resultado final: infactible, no acotado, óptimos múltiples y degeneración. |
-| `valor_m.py` | Números de la forma a + bM, con M como símbolo. |
-| `sensibilidad.py` | Precios sombra, costos reducidos y rangos. |
-| `comparacion.py` | Comparación de los dos métodos: mismo recorrido y trabajo por iteración de cada uno. |
-| `grafico.py` | Método gráfico interactivo con Plotly (solo para dos variables). |
-| `reporte.py` | Reporte del paso a paso en texto y PDF. |
-| `ejemplos.py` | Los siete problemas del enunciado. |
-| `historias.py` | Ejemplos con historia: el enunciado en palabras, su modelo y la lectura de la solución. |
-| `planteamiento.py` | Revisión del reto de planteamiento: compara el modelo del estudiante con el de la historia. |
+| `interfaz/planteamiento.py` | Revisión del reto de planteamiento: compara el modelo del estudiante con el de la historia. |
 | `tests/` | Pruebas automáticas. |
 | `manual/` | Manual de usuario en PDF. |
 

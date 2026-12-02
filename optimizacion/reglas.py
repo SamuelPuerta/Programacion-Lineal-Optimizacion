@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Optional, Sequence
 
-from formato import agrupado
-from valor_m import ValorM
+from optimizacion.formato import agrupado
+from optimizacion.valor_m import ValorM
 
 # A partir de esta iteración se usa la regla de Bland, que garantiza que el
 # método no cicle en problemas degenerados (a costa de avanzar más despacio).

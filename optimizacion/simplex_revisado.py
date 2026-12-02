@@ -15,12 +15,12 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any
 
-from forma_estandar import FormaEstandar, construir_forma_estandar
-from modelo import Problema
-from reglas import CONTINUAR, decidir
-from resultado import armar_resultado
-from tablero import Tablero
-from valor_m import ValorM
+from optimizacion.forma_estandar import FormaEstandar, construir_forma_estandar
+from optimizacion.modelo import Problema
+from optimizacion.reglas import CONTINUAR, decidir
+from optimizacion.resultado import armar_resultado
+from optimizacion.tablero import Tablero
+from optimizacion.valor_m import ValorM
 
 NOMBRE_METODO = "Simplex revisado"
 

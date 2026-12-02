@@ -4,12 +4,12 @@ import numpy as np
 import pytest
 from scipy.optimize import linprog
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-from modelo import construir, desde_dict
-from ejemplos import EJEMPLOS
-from simplex import resolver
-from sensibilidad import sensibilidad
-from grafico import grafico
-from reporte import texto, pdf_bytes
+from optimizacion.modelo import construir, desde_dict
+from datos.ejemplos import EJEMPLOS
+from optimizacion.simplex import resolver
+from optimizacion.sensibilidad import sensibilidad
+from optimizacion.grafico import grafico
+from optimizacion.reporte import texto, pdf_bytes
 
 def P(i): 
     pr, e = desde_dict(list(EJEMPLOS.values())[i - 1]); assert not e; return pr
@@ -31,6 +31,14 @@ def test_6():
 def test_7():
     r = resolver(P(7)); assert r["x"] == [0, 2] and r["Z"] == 18 and r["degenerate"]
     assert 0 in r["final"]["rhs"]
+
+def test_no_falso_positivo_de_optimos_multiples():
+    # El único punto factible es (0, 0); aunque hay costos reducidos 0, la
+    # columna no puede crecer (razón mínima 0), así que el óptimo es único.
+    pr, e = construir(True, [0, 0], [[6, 4], [-3, 0]], ["<=", "<="], [0, 14])
+    assert not e
+    r = resolver(pr)
+    assert r["status"] == "optimal" and not r["multiple"] and r["x"] == [0, 0]
 
 def test_pasos_contenido():
     r = resolver(P(2)); assert any(a == "a" for a in r["kinds"]) and any("exceso" in l or "artificial" in l for l in r["estandar"])
@@ -150,8 +158,8 @@ def test_ui():
 
 
 # ---------------- simplex revisado y comparación ----------------
-from simplex_revisado import resolver_revisado
-from comparacion import comparar
+from optimizacion.simplex_revisado import resolver_revisado
+from optimizacion.comparacion import comparar
 
 
 @pytest.mark.parametrize("i", range(1, 8))
@@ -189,7 +197,7 @@ def test_operaciones_de_fila():
 
 
 # ---------------- entrada en texto e interfaz pedagógica ----------------
-from entrada_texto import ErrorDeLectura, a_texto, interpretar
+from optimizacion.entrada_texto import ErrorDeLectura, a_texto, interpretar
 
 
 @pytest.mark.parametrize("i", range(1, 8))
@@ -250,7 +258,7 @@ def test_paso_final_infactible_no_dice_optimo(metodo):
 
 
 # ---------------- recorrido del simplex en el gráfico ----------------
-from grafico import recorrido_simplex
+from optimizacion.grafico import recorrido_simplex
 
 
 def test_recorrido_simplex():
@@ -316,7 +324,7 @@ def test_ui_modo_pon_a_prueba(metodo):
 
 
 # ---------------- ejemplos con historia ----------------
-from historias import HISTORIAS, interpretar as interpretar_historia
+from datos.historias import HISTORIAS, interpretar as interpretar_historia
 
 ESPERADO_HISTORIAS = {"La panadería del barrio": 3380, "El alimento para mascotas": 12,
                       "El abono del vivero": F(17, 5), "El taller de muebles": 1350}
@@ -332,7 +340,7 @@ def test_historias_se_resuelven_y_se_interpretan(clave):
 
 
 # ---------------- reto de planteamiento ----------------
-from planteamiento import revisar as revisar_planteamiento
+from interfaz.planteamiento import revisar as revisar_planteamiento
 
 PANADERIA = list(HISTORIAS.values())[0]
 FRANCES, INTEGRAL = "tandas de pan francés", "tandas de pan integral"
@@ -412,7 +420,7 @@ def test_tablero_marca_las_elecciones_del_estudiante():
 
 
 # ---------------- comparación: mismo camino, distinto trabajo ----------------
-from comparacion import proyeccion, trabajo_por_iteracion
+from optimizacion.comparacion import proyeccion, trabajo_por_iteracion
 
 
 @pytest.mark.parametrize("i", [1, 2, 3, 6, 7])

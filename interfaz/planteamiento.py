@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Optional, Sequence
 
-from historias import Historia
-from modelo import Problema, desde_dict
+from datos.historias import Historia
+from optimizacion.modelo import Problema, desde_dict
 
 OK, ERROR, NOTA = "ok", "error", "nota"
 
